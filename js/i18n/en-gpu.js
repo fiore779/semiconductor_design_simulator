@@ -35,6 +35,8 @@
     'この世代はダイ面積のモデルがありません(ダイが 4 種未満で係数を当てられません)。A 再現のダイ面積の公表値だけを出します': 'There is no die-area model for this architecture (fewer than 4 dies, so coefficients cannot be fitted). Only the published die area is shown for A Reproduce',
     'ダイ面積が 800mm² を超えます(露光の 1 ショットの限界は約 858mm² といわれ、これ以上はチップレットが必要)': 'The die area exceeds 800 mm² (the single-exposure limit is said to be about 858 mm²; beyond that a chiplet design is needed)',
     'ダイの模式図(寸法は仮)': 'Die schematic (dimensions are provisional)',
+    '設計を保存': 'Save the design', '保存した設計の比較': 'Compare saved designs', '開く': 'Open', '削除': 'Delete', '先頭との差': 'Diff from first', '電力 W': 'Power W', '面積 mm²': 'Area mm²', '性能/電力': 'Perf/W', 'ユニット': 'Units', 'クロック': 'Clock', 'バス幅': 'Bus width', '設計がありません': 'There is no design',
+    '保存した設計はありません(ブラウザの localStorage。ほかのブラウザ・端末には移りません)': 'No saved designs (browser localStorage; not shared with other browsers or devices)', '一覧は保存順。「先頭との差」は一番上の設計とのスコアの差です。': 'Listed in saved order. "Diff from first" is the score difference from the top design.',
     'GPU': 'GPU', 'GPU(dGPU・iGPU)の Geekbench 7 OpenCL スコアの推定': 'Estimate of Geekbench 7 OpenCL scores for GPUs (dGPU and iGPU)',
     'GPU 評価': 'GPU evaluation', 'GPU を選ぶ': 'Choose a GPU', '計算機': 'Calculator',
     'iGPU(確度:低。メモリ帯域は典型構成の [推定]・標本の幅が大きい)': 'iGPU (confidence: low. Memory bandwidth is an [estimate] for a typical configuration; the samples spread widely)',

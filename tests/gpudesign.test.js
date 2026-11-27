@@ -119,3 +119,15 @@ test('ダイの模式図: ユニット数・メモリ数・面積が設計どお
   assert.strictEqual(check('nv-rtx4090', 608.5).groups, 11); // 128 SM ÷ 12 ≒ 11
   assert.ok(/概念図/.test(GD.floorplan(GD.create({ mode: 'new', uarch: 'Ada', cls: 'dgpu' }, all).design, null).note));
 });
+
+// ---- 保存・読み込み・比較 ----
+test('sanitize: 正しい設計は通り、不正な値・世代・モードは拒否。比較は先頭との差を出す', () => {
+  const d = GD.create({ mode: 'improve', base: 'nv-rtx4070' }, all).design;
+  const r = GD.sanitize(JSON.parse(JSON.stringify(d))); assert.ok(r.ok); assert.deepStrictEqual(r.design.units, d.units); assert.strictEqual(r.design.baseId, 'nv-rtx4070');
+  assert.ok(!GD.sanitize(null).ok && !GD.sanitize({}).ok);
+  assert.ok(!GD.sanitize(Object.assign({}, d, { mode: 'x' })).ok && !GD.sanitize(Object.assign({}, d, { uarch: 'Zen' })).ok);
+  assert.ok(!GD.sanitize(Object.assign({}, d, { boostMHz: 1e9 })).ok && !GD.sanitize(Object.assign({}, d, { units: 'abc' })).ok);
+  const s = GD.sanitize(Object.assign({}, d, { name: 'x'.repeat(200), evil: { a: 1 }, locks: { params: true } })).design; assert.strictEqual(s.name.length, 80); assert.strictEqual(s.evil, undefined); assert.strictEqual(s.locks.params, false, '改良の設計はロックされない');
+  const a = GD.create({ mode: 'reproduce', base: 'nv-rtx4070' }, all).design; const b = GD.setParam(GD.unlock(a).design, 'units', 60).design; b.name = '改良';
+  const rows = GD.compareRows([a, b], all); assert.strictEqual(rows.length, 2); assert.strictEqual(rows[0].vsFirst, 0); assert.ok(rows[1].vsFirst > 0.05 && rows[1].powerW > rows[0].powerW && rows[1].areaMm2 > rows[0].areaMm2);
+});

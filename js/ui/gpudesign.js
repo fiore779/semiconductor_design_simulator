@@ -13,6 +13,10 @@
     ['mem', 'io', 'l2', 'gpc', 'unit'].forEach((k) => fp.blocks.filter((b) => b.kind === k).forEach((b) => rc(b.x, b.y, b.w, b.h, k === 'gpc' ? '#16384f' : COL[k], k === 'gpc' ? COL.gpc : null, b.label + (b.units ? '(' + b.units + ' ユニット)' : ''))));
     return svg;
   }
+  // 保存した設計(localStorage 'sds.gpudesigns')。使えない環境でも画面は動く(メモリ上のみ)
+  const KEY = 'sds.gpudesigns'; let memStore = [];
+  function loadSaved() { try { const t = root.localStorage && root.localStorage.getItem(KEY); if (t) { const a = JSON.parse(t); if (Array.isArray(a)) return a; } } catch (e) { /* 使えない */ } return memStore; }
+  function storeSaved(a) { memStore = a; try { if (root.localStorage) root.localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { /* 使えない */ } }
   function openGpuDesign() {
     const { h } = root.SDS.ui.dom; const DG = root.SDS.ui.dialogs; const GD = root.SDS.model.gpudesign; const GPN = root.SDS.ui.gpupanel;
     const D = root.SDS_DATA || {};
@@ -78,11 +82,28 @@
       out.appendChild(dieSvg(fpn)); out.appendChild(h('p', { class: 'small', text: fpn.note + `。${fpn.groupName} ${fpn.groups}・メモリ ${fpn.memCtrl} ブロック` }));
       if (ev.warnings.length) out.appendChild(h('ul', { class: 'warn small' }, ev.warnings.map((t) => h('li', { text: t }))));
     }
+    // 保存・読み込み・比較
+    const savedBox = h('div', { id: 'gd-saved' });
+    const saveB = h('button', { type: 'button', class: 'btn', id: 'gd-save', onclick: () => { if (!design) { msg.textContent = '設計がありません'; return; } const a = loadSaved().slice(); const nm = design.name; const i = a.findIndex((x) => x.name === nm); const c = JSON.parse(JSON.stringify(design)); if (i >= 0) a[i] = c; else a.push(c); storeSaved(a); msg.textContent = '「' + nm + '」を保存しました(同名は上書き)'; renderSaved(); } }, '設計を保存');
+    function renderSaved() {
+      while (savedBox.firstChild) savedBox.removeChild(savedBox.firstChild);
+      const a = loadSaved().map((o) => GD.sanitize(o)).filter((r) => r.ok).map((r) => r.design);
+      if (!a.length) { savedBox.appendChild(h('p', { class: 'small', text: '保存した設計はありません(ブラウザの localStorage。ほかのブラウザ・端末には移りません)' })); return; }
+      const rows = GD.compareRows(a, all);
+      savedBox.appendChild(h('table', { class: 'small', id: 'gd-cmp', style: 'border-collapse:collapse;width:100%' },
+        h('thead', null, h('tr', null, ['名前', '世代', '区分', 'ユニット', 'クロック', 'バス幅', '帯域 GB/s', 'TFLOPS', 'スコア', '先頭との差', '電力 W', '面積 mm²', '性能/電力', ''].map((t) => h('th', { text: t })))),
+        h('tbody', null, rows.map((r, i) => h('tr', null,
+          h('td', { text: r.name }), h('td', { text: r.uarch }), h('td', { text: r.cls === 'igpu' ? 'iGPU' : 'dGPU' }), h('td', { text: fmt(r.units) }), h('td', { text: fmt(r.boostMHz) }), h('td', { text: fmt(r.busBits) }), h('td', { text: fmt(r.bwGBs, 1) }), h('td', { text: fmt(r.tflops, 1) }),
+          h('td', { text: fmt(r.score) }), h('td', { text: i === 0 || r.vsFirst == null ? '—' : (r.vsFirst >= 0 ? '+' : '') + (r.vsFirst * 100).toFixed(1) + '%' }), h('td', { text: r.powerW == null ? '—' : fmt(r.powerW) }), h('td', { text: r.areaMm2 == null ? '—' : fmt(r.areaMm2) }), h('td', { text: r.perfPerW == null ? '—' : fmt(r.perfPerW) }),
+          h('td', null, h('button', { type: 'button', class: 'btn', onclick: () => { design = JSON.parse(JSON.stringify(a[i])); modeSel.value = design.mode; msg.textContent = ''; render(); } }, '開く'), ' ', h('button', { type: 'button', class: 'btn', onclick: () => { storeSaved(loadSaved().filter((x) => x.name !== a[i].name)); renderSaved(); } }, '削除')))))));
+      savedBox.appendChild(h('p', { class: 'small', text: '一覧は保存順。「先頭との差」は一番上の設計とのスコアの差です。' }));
+    }
+    renderSaved();
     render();
     DG.open('GPU 設計', h('div', { class: 'gpudesign-dialog', style: 'padding:10px 14px;overflow:auto' },
       h('p', { class: 'note', text: 'GPU を CPU と同じ 4 つのモードで設計します。シェーダー数 = ユニット数 × ユニットあたり、帯域 = バス幅 ÷ 8 × 転送速度。スコアは「GPU プリセット」と同じモデルで推定します(学習内の精度。dGPU は 52 SKU 中 51 が ±10%、iGPU は低め)。電力は TGP の推定(52 SKU で ±15% 以内)、面積はダイが 4 種以上ある世代(Ada・Blackwell・RDNA 2)だけ推定します。ダイの図は写真ではなく概念図です。Apple・Adreno・Mali は仕様が非公開のため設計できません。' }),
       h('div', null, h('label', null, 'モード ', modeSel), ' ', rBase, rA, rB, rU, rC, createB),
-      msg, h('div', null, h('label', null, '名前 ', nameI)), params, derived, h('div', null, unlockB, ' ', useB), out));
+      msg, h('div', null, h('label', null, '名前 ', nameI)), params, derived, h('div', null, unlockB, ' ', useB, ' ', saveB), out, h('h4', { text: '保存した設計の比較' }), savedBox));
   }
   root.SDS.ui.gpudesign = { openGpuDesign };
 })(window);

@@ -124,6 +124,24 @@
     return { shaders: sh, bwGBs: bw, tflops: tf, predicted, base, vsBase, warnings: w, uarch: d.uarch, cls: d.cls, powerW, area, basePower, baseArea };
   }
 
+  // ---- 保存・読み込み・比較(段階 3b) ----
+  // 保存・読み込みで受け取った(信用できない)オブジェクトを検査して、安全な設計だけを返す
+  function sanitize(o) {
+    if (!o || typeof o !== 'object') return fail('設計ではありません');
+    if (!['reproduce', 'improve', 'mix', 'new'].includes(o.mode)) return fail('モードが不正です');
+    if (!UNIT[o.uarch]) return fail('世代が不正です');
+    const d = { schema: 1, name: String(o.name == null ? '無題' : o.name).slice(0, 80), mode: o.mode, baseId: typeof o.baseId === 'string' ? o.baseId : null, parts: {}, locks: { params: o.mode === 'reproduce' && !!(o.locks && o.locks.params) }, cls: o.cls === 'igpu' ? 'igpu' : 'dgpu', uarch: o.uarch };
+    if (o.parts && typeof o.parts === 'object') ['compute', 'memory'].forEach((k) => { if (typeof o.parts[k] === 'string') d.parts[k] = o.parts[k]; });
+    for (const k of Object.keys(FIELDS)) { const v = +o[k]; const [lo, hi] = FIELDS[k]; if (!isFinite(v) || v < lo || v > hi) return fail(k + ' が範囲外です'); d[k] = v; }
+    return { ok: true, design: d };
+  }
+  // 設計の一覧を並べて比較する行(名前・パラメータ・スコア・電力・面積・性能/電力・先頭との差)
+  function compareRows(designs, all) {
+    const rows = (designs || []).map((d) => { const e = evaluate(d, all); return { name: d.name, mode: d.mode, uarch: d.uarch, cls: d.cls, units: d.units, shaders: e.shaders, boostMHz: d.boostMHz, busBits: d.busBits, bwGBs: e.bwGBs, tflops: e.tflops, score: e.predicted, powerW: e.powerW, areaMm2: e.area ? e.area.areaMm2 : null, perfPerW: e.predicted != null && e.powerW ? e.predicted / e.powerW : null, warnings: e.warnings.length }; });
+    rows.forEach((r) => { r.vsFirst = rows[0] && rows[0].score && r.score != null ? r.score / rows[0].score - 1 : null; });
+    return rows;
+  }
+
   // ---- ダイの模式図(段階 3)。写真ではなく、設計のパラメータから描く概念図(ブロックの位置関係は各社の公開ブロック図の GPC / シェーダーエンジン / レンダースライス・L2・メモリコントローラ・PCIe の並びに倣った推定) ----
   // 1 グループ(GPC・シェーダーエンジン・レンダースライス)あたりのユニット数の目安(模式図用。実物は SKU・ダイで違う): NVIDIA 12・AMD 16・Intel 4(Alchemist 8 スライス × 4・Battlemage 5 × 4 は公表の構成)
   const GROUP_SIZE = { NVIDIA: 12, AMD: 16, Intel: 4 };
@@ -159,7 +177,7 @@
       note: '写真ではなく、設計のパラメータから描いた概念図です(' + (U ? GROUP_NAME[U.brand] : 'GPC') + ' 1 つあたり約 ' + gs + ' ユニット・メモリ 32bit ごとに 1 ブロック・縦横比 1.15 は仮)。実物の配置・ブロックの大きさとは違います' + (known ? '' : '。ダイ面積が不明なので寸法は仮(100mm² 相当)') };
   }
 
-  const api = { floorplan, GROUP_SIZE, UNIT, LIM, FIELDS, designable, busOf, paramsOf, shadersOf, bandwidthOf, create, setParam, unlock, evaluate };
+  const api = { sanitize, compareRows, floorplan, GROUP_SIZE, UNIT, LIM, FIELDS, designable, busOf, paramsOf, shadersOf, bandwidthOf, create, setParam, unlock, evaluate };
   root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.gpudesign = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
