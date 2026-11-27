@@ -17,7 +17,7 @@
   const isI = (g) => g.kind === 'igpu';
   function uOf(gpus, uarch, exclude, cls) { return median(gpus.filter((g) => g.uarch === uarch && g.openclScore > 0 && hasSpec(g) && g.id !== exclude && (cls === 'igpu') === isI(g)).map((g) => g.openclScore / base(g))); }
   function predict(g, u) { return u == null || !hasSpec(g) ? null : u * base(g); }
-  const api = { A, D, C, hasSpec, tflops, uOf, predict };
+  const api = { A, D, C, LNMAX, hasSpec, tflops, uOf, predict };
   if (typeof window !== 'undefined') { window.SDS = window.SDS || {}; window.SDS.gpuperf = api; }
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

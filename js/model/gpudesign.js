@@ -1,0 +1,119 @@
+// GPU の設計モデル(設計書 2026-11-27。ユーザー指示「dGPU も CPU と同じように設計できるように」の段階 1)。UI に依存しない純関数。
+// 設計 = 演算ユニット数(SM / CU / Xe コア)× ユニットあたりのシェーダー数・クロック・メモリのバス幅と 1 ピンあたりの転送速度(Gbps)。
+//   シェーダー数 = ユニット数 × ユニットあたり、帯域 = バス幅 / 8 × 転送速度。スコアは js/sim/gpuperf.js のモデル(世代・区分ごとの u × 演算量・帯域の式)。
+// モード(CPU と同じ): reproduce(A 再現。パラメータはロック)/ improve(B 改良。ベースのプリセットから変更)/ mix(C 混合。演算側は A、メモリ側は B)/ new(D 新規。世代と区分を選んで一から)。
+// 対象: 仕様(シェーダー数・クロック・帯域)がそろい、ユニットの構成が分かる NVIDIA・AMD・Intel の GPU。Apple・Adreno・Mali は仕様非公開なので設計できない。
+// 面積・電力・ダイ表示は未実装(段階 2・3)。スコアの精度は gpuperf.js の学習内の値(dGPU ±10% が 52 SKU 中 51)で、外挿(学習範囲の外)は警告する。
+(function (root) {
+  'use strict';
+  const GP = (root.SDS && root.SDS.gpuperf) || (typeof require !== 'undefined' ? require('../sim/gpuperf.js') : null);
+  // 世代ごとのユニットと、ユニットあたりのシェーダー数(data/gpus.js・igpus.js のシェーダー数の数え方に合わせる: NVIDIA = SM × 128・AMD = CU × 64〔2 発行は数えない〕・Intel = Xe コア × 128)
+  const UNIT = {
+    Ampere: { unit: 'SM', per: 128, brand: 'NVIDIA' }, Ada: { unit: 'SM', per: 128, brand: 'NVIDIA' }, Blackwell: { unit: 'SM', per: 128, brand: 'NVIDIA' },
+    'RDNA 2': { unit: 'CU', per: 64, brand: 'AMD' }, 'RDNA 3': { unit: 'CU', per: 64, brand: 'AMD' }, 'RDNA 4': { unit: 'CU', per: 64, brand: 'AMD' },
+    Alchemist: { unit: 'Xe コア', per: 128, brand: 'Intel' }, Battlemage: { unit: 'Xe コア', per: 128, brand: 'Intel' }, Xe3: { unit: 'Xe コア', per: 128, brand: 'Intel' },
+  };
+  const LIM = { clock: [200, 4000], bus: [32, 1024], rate: [1, 40], units: [1, 512] };
+  const isI = (g) => g && g.kind === 'igpu';
+  const clsOf = (g) => (isI(g) ? 'igpu' : 'dgpu');
+  const round = (x, d) => { const k = Math.pow(10, d == null ? 3 : d); return Math.round(x * k) / k; };
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const fail = (error) => ({ ok: false, error });
+
+  // メモリのバス幅(ビット)。dGPU は busBits、それ以外は memNote の "128bit" から。取れなければ null
+  function busOf(g) {
+    if (g.busBits > 0) return g.busBits;
+    const m = /(\d+)\s*bit/i.exec(g.memNote || ''); return m ? +m[1] : null;
+  }
+  // 設計できる GPU か(世代のユニット構成が分かり、仕様がそろい、バス幅が取れる)
+  function designable(g) { return !!g && !!UNIT[g.uarch] && GP.hasSpec(g) && busOf(g) != null; }
+
+  // プリセット GPU から設計のパラメータを作る
+  function paramsOf(g) {
+    const U = UNIT[g.uarch]; const bus = busOf(g);
+    return { uarch: g.uarch, cls: clsOf(g), units: g.shaders / U.per, perUnit: U.per, boostMHz: g.boostMHz, busBits: bus, rateGbps: g.bwGBs * 8 / bus };
+  }
+  const shadersOf = (d) => d.units * d.perUnit;
+  const bandwidthOf = (d) => d.busBits / 8 * d.rateGbps;
+  const findGpu = (all, id) => (all || []).find((x) => x.id === id) || null;
+
+  // 設計を作る。o: { mode, base(id)|a(id)・b(id)|uarch・cls, name }。all = 全 GPU の配列
+  function create(o, all) {
+    const mode = o && o.mode;
+    if (mode === 'reproduce' || mode === 'improve') {
+      const g = findGpu(all, o.base); if (!g) return fail('ベースの GPU が見つかりません');
+      if (!designable(g)) return fail(`${g.name} は設計できません(シェーダー数・クロックが非公開、またはユニット構成・バス幅が不明)`);
+      return { ok: true, design: Object.assign({ schema: 1, name: o.name || g.name, mode, baseId: g.id, parts: {}, locks: { params: mode === 'reproduce' } }, paramsOf(g)) };
+    }
+    if (mode === 'mix') {
+      const a = findGpu(all, o.a); const b = findGpu(all, o.b);
+      if (!a || !b) return fail('混合する GPU(演算側・メモリ側)を両方選んでください');
+      if (!designable(a) || !designable(b)) return fail('設計できない GPU は混合できません');
+      const pa = paramsOf(a); const pb = paramsOf(b);
+      return { ok: true, design: Object.assign({ schema: 1, name: o.name || `${a.name} の演算 + ${b.name} のメモリ`, mode, baseId: null, parts: { compute: a.id, memory: b.id }, locks: { params: false } }, pa, { busBits: pb.busBits, rateGbps: pb.rateGbps }) };
+    }
+    if (mode === 'new') {
+      const U = UNIT[o.uarch]; if (!U) return fail('世代を選んでください');
+      const cls = o.cls === 'igpu' ? 'igpu' : 'dgpu';
+      // 既定値: 同じ世代・区分の設計できる GPU のうちシェーダー数が中央値の行
+      const rows = (all || []).filter((g) => g.uarch === o.uarch && clsOf(g) === cls && designable(g)).sort((x, y) => x.shaders - y.shaders);
+      if (!rows.length) return fail('この世代・区分には、既定値の元になる GPU がありません');
+      const m = rows[Math.floor((rows.length - 1) / 2)];
+      return { ok: true, design: Object.assign({ schema: 1, name: o.name || `新規 ${o.uarch} ${cls === 'igpu' ? 'iGPU' : 'dGPU'}`, mode, baseId: null, parts: {}, locks: { params: false } }, paramsOf(m)) };
+    }
+    return fail('モードは reproduce・improve・mix・new のどれかです');
+  }
+
+  const FIELDS = { units: LIM.units, perUnit: [1, 1024], boostMHz: LIM.clock, busBits: LIM.bus, rateGbps: LIM.rate };
+  // パラメータを 1 つ変える(新しい設計を返す)。A 再現はロック中なので変えられない
+  function setParam(design, key, value) {
+    if (!FIELDS[key]) return fail(`「${key}」は変えられません`);
+    if (design.locks && design.locks.params) return fail('A 再現のパラメータはロックされています(「B 改良に切り替える」で外せます)');
+    const v = +value; const [lo, hi] = FIELDS[key];
+    if (!isFinite(v) || v < lo || v > hi) return fail(`${key} は ${lo}〜${hi} の数にしてください`);
+    const d = clone(design); d[key] = v; return { ok: true, design: d };
+  }
+  // A 再現のロックを外して B 改良にする(CPU と同じ)
+  function unlock(design) {
+    if (!(design.locks && design.locks.params)) return { ok: true, design: clone(design) };
+    const d = clone(design); d.mode = 'improve'; d.locks = { params: false }; d.unlockedFrom = 'reproduce'; return { ok: true, design: d };
+  }
+
+  // 評価。all = 全 GPU の配列。返り値: { shaders, bwGBs, tflops, predicted, base: {id,name,pub,pred}|null, vsBase, warnings }
+  function evaluate(d, all) {
+    const w = [];
+    const sh = shadersOf(d); const bw = bandwidthOf(d);
+    const g = { shaders: sh, boostMHz: d.boostMHz, bwGBs: bw, uarch: d.uarch, kind: d.cls === 'igpu' ? 'igpu' : undefined };
+    const U = UNIT[d.uarch];
+    if (!U) w.push(`世代「${d.uarch}」はユニット構成が不明です`);
+    if (!(d.units >= 1) || Math.abs(d.units - Math.round(d.units)) > 1e-9) w.push('ユニット数は 1 以上の整数にしてください');
+    if (U && d.perUnit !== U.per) w.push(`ユニットあたりのシェーダー数が ${d.uarch} の標準(${U.per})と違います。学習データは標準の構成のものです`);
+    if (d.busBits % 32 !== 0) w.push('バス幅は 32 ビットの倍数が普通です(GDDR は 32 ビット単位)');
+    const u = GP.uOf(all, d.uarch, undefined, d.cls === 'igpu' ? 'igpu' : 'dgpu');
+    const predicted = u == null ? null : GP.predict(g, u);
+    if (u == null) w.push(`${d.uarch} の ${d.cls === 'igpu' ? 'iGPU' : 'dGPU'} にはスコアのある GPU が無く、推定できません`);
+    const tf = GP.tflops(g);
+    // 学習範囲(同じ世代・区分の GPU の TFLOPS・帯域の最小〜最大)の外は外挿
+    const peers = (all || []).filter((x) => x.uarch === d.uarch && clsOf(x) === (d.cls === 'igpu' ? 'igpu' : 'dgpu') && GP.hasSpec(x) && x.openclScore > 0);
+    if (peers.length) {
+      const tfs = peers.map((x) => GP.tflops(x)); const bws = peers.map((x) => x.bwGBs);
+      const out = (v, a) => v < Math.min(...a) * 0.9 || v > Math.max(...a) * 1.1;
+      if (out(tf, tfs)) w.push(`演算量 ${round(tf, 1)} TFLOPS は、同じ世代・区分の GPU の範囲(${round(Math.min(...tfs), 1)}〜${round(Math.max(...tfs), 1)})の外です。外挿なので精度は保証できません`);
+      if (out(bw, bws)) w.push(`帯域 ${round(bw, 1)} GB/s は、同じ世代・区分の GPU の範囲(${round(Math.min(...bws), 0)}〜${round(Math.max(...bws), 0)})の外です。外挿です`);
+    }
+    if (Math.log(tf) > GP.LNMAX) w.push('演算量が大きく、モデルの飽和(頭打ち)の領域です。それ以上の伸びは見込めません');
+    // ベースとの比較
+    let base = null; let vsBase = null;
+    const bg = d.baseId ? findGpu(all, d.baseId) : null;
+    if (bg && designable(bg)) {
+      const ub = GP.uOf(all, bg.uarch, undefined, clsOf(bg)); const bp = ub == null ? null : GP.predict(bg, ub);
+      base = { id: bg.id, name: bg.name, pub: bg.openclScore || null, pred: bp };
+      if (predicted != null && bp) vsBase = predicted / bp - 1;
+    }
+    return { shaders: sh, bwGBs: bw, tflops: tf, predicted, base, vsBase, warnings: w, uarch: d.uarch, cls: d.cls };
+  }
+
+  const api = { UNIT, LIM, FIELDS, designable, busOf, paramsOf, shadersOf, bandwidthOf, create, setParam, unlock, evaluate };
+  root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.gpudesign = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

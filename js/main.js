@@ -569,6 +569,7 @@
     try { const M = S.sim.memory; const m = design.presetId && M ? M.evaluate({ id: design.presetId, cfg: { mem: design.cfg && design.cfg.mem } }) : null; if (m && m.active && m.bwGBs > 0) memBwGBs = m.bwGBs; } catch (e) { memBwGBs = null; }
     return { ok: true, presetId: design.presetId || null, memBwGBs, name: design.name, st: st.score, mt: mt.score, stPub: b.st && typeof b.st.published === 'number' ? b.st.published : null, mtPub: b.mt && typeof b.mt.published === 'number' ? b.mt.published : null, l3MB: cfg && typeof cfg.l3MB === 'number' ? cfg.l3MB : null };
   }
+  $('m-gpudesign').addEventListener('click', () => { if (S.ui.gpudesign) S.ui.gpudesign.openGpuDesign(); });
   $('m-combo').addEventListener('click', () => { if (S.ui.combopanel) S.ui.combopanel.openCombo({ cpuScores }); });
   $('m-undo').addEventListener('click', undo);
   $('m-redo').addEventListener('click', redo);
