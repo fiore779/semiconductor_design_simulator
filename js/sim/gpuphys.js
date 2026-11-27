@@ -1,0 +1,68 @@
+// GPU の電力・面積のモデル(設計書 2026-11-27。GPU 設計の段階 2)。UI に依存しない純関数。
+// 電力: TGP ≈ k(世代)× TFLOPS^0.56 × 帯域^0.24。指数は dGPU 52 SKU の対数最小二乗(世代ごとの切片つき)を丸めた値。k は世代ごとの中央値(SKU の TGP ÷ (T^a・B^b))。TGP は NVIDIA・AMD・Intel の公表値(Wikipedia。[二次])。
+//   52 SKU で ±15% に入るのは 52(学習内)・1 件抜き検証で 50。iGPU・SoC 内蔵は TGP がないので出さない。
+// 面積: 世代の群ごとに「面積 = a × シェーダー数(千)+ b × バス幅(32bit 単位)+ c」を、その群のダイ(data/gpudies.js)に最小二乗で当てる。**ダイが 4 種以上ある群だけ**(Ada + Blackwell の 10 種・RDNA 2 の 4 種)。
+//   Ampere(3 種)・RDNA 3(3 種・チップレット)・RDNA 4(2 種)・Intel(各 1 種)は係数を当てられないので面積を推定しない(A 再現のダイ面積の公表値だけを出す)。
+//   ダイ全体のユニット数は、そのダイを載せた SKU の最大(フル構成の製品がないダイは小さめ)。ベースのダイがあれば、ベース × モデル(設計)/ モデル(ベース)で出す(ベースの面積は公表値のまま)。
+(function (root) {
+  'use strict';
+  const GP = (root.SDS && root.SDS.gpuperf) || (typeof require !== 'undefined' ? require('./gpuperf.js') : null);
+  const PA = 0.56; const PB = 0.24;
+  const PER = { Ampere: 128, Ada: 128, Blackwell: 128, 'RDNA 2': 64, 'RDNA 3': 64, 'RDNA 4': 64, Alchemist: 128, Battlemage: 128, Xe3: 128 };
+  const GROUP = { Ada: 'nv-4n', Blackwell: 'nv-4n', 'RDNA 2': 'rdna2' };
+  const median = (a) => { const s = a.slice().sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+  const isI = (g) => g.kind === 'igpu';
+
+  // ---- 電力 ----
+  const rawP = (g) => Math.pow(GP.tflops(g), PA) * Math.pow(g.bwGBs, PB);
+  function powerK(all, uarch, exclude) {
+    return median((all || []).filter((g) => g.uarch === uarch && !isI(g) && g.tgpW > 0 && g.id !== exclude && GP.hasSpec(g)).map((g) => g.tgpW / rawP(g)));
+  }
+  // g: { shaders, boostMHz, bwGBs, uarch }。dGPU の世代で k が取れるときだけ
+  function powerW(all, g) { const k = powerK(all, g.uarch); return k == null || !GP.hasSpec(g) ? null : k * rawP(g); }
+
+  // ---- 面積 ----
+  function ols(X, y) {
+    const n = X.length; const k = X[0].length; const A = Array.from({ length: k }, () => Array(k).fill(0)); const b = Array(k).fill(0);
+    for (let i = 0; i < n; i++) for (let a = 0; a < k; a++) { b[a] += X[i][a] * y[i]; for (let c = 0; c < k; c++) A[a][c] += X[i][a] * X[i][c]; }
+    for (let i = 0; i < k; i++) {
+      let p = i; for (let r = i + 1; r < k; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+      [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
+      for (let r = i + 1; r < k; r++) { const f = A[r][i] / A[i][i]; for (let c = i; c < k; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; }
+    }
+    const x = Array(k).fill(0); for (let i = k - 1; i >= 0; i--) { let s = b[i]; for (let c = i + 1; c < k; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; } return x;
+  }
+  const feat = (shaders, busBits) => [shaders / 1000, busBits / 32, 1];
+  // ダイごとの最大構成(そのダイを載せた dGPU SKU の最大のシェーダー数・バス幅)
+  function dieConfigs(all, dies, skuDie) {
+    const m = {}; (dies || []).forEach((d) => { m[d.id] = Object.assign({}, d, { shaders: 0, busBits: 0 }); });
+    (all || []).forEach((g) => { const id = skuDie && skuDie[g.id]; if (!id || !m[id]) return; m[id].shaders = Math.max(m[id].shaders, g.shaders); m[id].busBits = Math.max(m[id].busBits, g.busBits || 0); });
+    return m;
+  }
+  // 群ごとの係数。{ 'nv-4n': { coef: [a,b,c], n }, rdna2: {...} }。exclude = ダイ id(1 件抜き検証用)
+  function fitArea(all, dies, skuDie, exclude) {
+    const cfg = dieConfigs(all, dies, skuDie); const out = {};
+    Object.keys(GROUP).forEach((u) => {
+      const key = GROUP[u]; if (out[key]) return;
+      const ds = Object.values(cfg).filter((d) => GROUP[d.uarch] === key && d.shaders > 0 && d.busBits > 0 && d.id !== exclude);
+      if (ds.length >= 4) out[key] = { coef: ols(ds.map((d) => feat(d.shaders, d.busBits)), ds.map((d) => d.areaMm2)), n: ds.length };
+    });
+    return out;
+  }
+  const model = (m, shaders, busBits) => { const f = feat(shaders, busBits); return m.coef[0] * f[0] + m.coef[1] * f[1] + m.coef[2]; };
+  // 設計の面積。d: { uarch, shaders, busBits }、baseSku = ベースにした SKU の id(あれば)。返り値: { areaMm2, basis:'base'|'model', die } か null(モデルのない群)
+  function areaMm2(all, dies, skuDie, d, baseSku) {
+    const m = fitArea(all, dies, skuDie)[GROUP[d.uarch]]; if (!m) return null;
+    const cfg = dieConfigs(all, dies, skuDie); const baseDie = baseSku && skuDie ? cfg[skuDie[baseSku]] : null;
+    if (baseDie && baseDie.shaders > 0 && GROUP[baseDie.uarch] === GROUP[d.uarch]) {
+      const bg = (all || []).find((g) => g.id === baseSku);
+      // ベース SKU の構成(SKU のシェーダー数・バス幅)のモデル値に対する比。ダイ全体ではなく SKU の構成で測るので、設計がベースと同じなら比は 1 でダイの面積そのもの
+      return { areaMm2: baseDie.areaMm2 * model(m, d.shaders, d.busBits) / model(m, bg.shaders, bg.busBits), basis: 'base', die: baseDie.id };
+    }
+    return { areaMm2: model(m, d.shaders, d.busBits), basis: 'model', die: null };
+  }
+
+  const api = { PA, PB, PER, GROUP, powerK, powerW, rawP, fitArea, dieConfigs, areaMm2 };
+  root.SDS = root.SDS || {}; root.SDS.gpuphys = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

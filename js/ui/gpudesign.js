@@ -55,11 +55,17 @@
         h('tr', null, h('th', { text: '' }), h('th', { text: 'この設計' }), h('th', { text: 'ベース' })),
         h('tr', null, h('td', { text: '推定 OpenCL スコア(RTX 4060 = 100,000)' }), h('th', { text: fmt(ev.predicted) }), h('td', { text: ev.base ? fmt(ev.base.pred) + '(公開値 ' + fmt(ev.base.pub) + ')' : '—' })),
         h('tr', null, h('td', { text: 'ベースとの差' }), h('td', { text: ev.vsBase == null ? '—' : (ev.vsBase >= 0 ? '+' : '') + (ev.vsBase * 100).toFixed(1) + '%' }), h('td', { text: ev.base ? ev.base.name : '(ベースなし)' }))));
+      const fa = (a) => (a ? fmt(a.areaMm2, 0) + ' mm²' : '—');
+      out.appendChild(h('table', { class: 'small', style: 'border-collapse:collapse;margin-top:6px' },
+        h('tr', null, h('th', { text: '' }), h('th', { text: 'この設計' }), h('th', { text: 'ベース(公表値)' })),
+        h('tr', null, h('td', { text: '電力(TGP)の推定' }), h('th', { text: ev.powerW == null ? '—' : fmt(ev.powerW) + ' W' }), h('td', { text: ev.basePower ? fmt(ev.basePower) + ' W' : '—' })),
+        h('tr', null, h('td', { text: 'ダイ面積の推定' }), h('th', { text: fa(ev.area) }), h('td', { text: ev.baseArea ? fmt(ev.baseArea.areaMm2, 1) + ' mm²(' + ev.baseArea.die + '・' + ev.baseArea.node + '・' + ev.baseArea.transistorsB + ' 十億トランジスタ)' : '—' })),
+        h('tr', null, h('td', { text: '性能 / 電力(OpenCL ÷ W)' }), h('td', { text: ev.predicted != null && ev.powerW ? fmt(ev.predicted / ev.powerW, 0) : '—' }), h('td', { text: ev.base && ev.basePower && ev.base.pred ? fmt(ev.base.pred / ev.basePower, 0) : '—' }))));
       if (ev.warnings.length) out.appendChild(h('ul', { class: 'warn small' }, ev.warnings.map((t) => h('li', { text: t }))));
     }
     render();
     DG.open('GPU 設計', h('div', { class: 'gpudesign-dialog', style: 'padding:10px 14px;overflow:auto' },
-      h('p', { class: 'note', text: 'GPU を CPU と同じ 4 つのモードで設計します。シェーダー数 = ユニット数 × ユニットあたり、帯域 = バス幅 ÷ 8 × 転送速度。スコアは「GPU プリセット」と同じモデルで推定します(学習内の精度。dGPU は 52 SKU 中 51 が ±10%、iGPU は低め)。面積・電力・ダイ表示は未実装です。Apple・Adreno・Mali は仕様が非公開のため設計できません。' }),
+      h('p', { class: 'note', text: 'GPU を CPU と同じ 4 つのモードで設計します。シェーダー数 = ユニット数 × ユニットあたり、帯域 = バス幅 ÷ 8 × 転送速度。スコアは「GPU プリセット」と同じモデルで推定します(学習内の精度。dGPU は 52 SKU 中 51 が ±10%、iGPU は低め)。電力は TGP の推定(52 SKU で ±15% 以内)、面積はダイが 4 種以上ある世代(Ada・Blackwell・RDNA 2)だけ推定します。ダイ表示は未実装です。Apple・Adreno・Mali は仕様が非公開のため設計できません。' }),
       h('div', null, h('label', null, 'モード ', modeSel), ' ', rBase, rA, rB, rU, rC, createB),
       msg, h('div', null, h('label', null, '名前 ', nameI)), params, derived, h('div', null, unlockB, ' ', useB), out));
   }

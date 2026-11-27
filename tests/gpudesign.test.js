@@ -53,3 +53,49 @@ test('C 混合: 演算は A・メモリは B。D 新規: 世代と区分の中�
   assert.strictEqual(GD.create({ mode: 'reproduce', base: 'apple-m4-gpu' }, all).ok, false);
   assert.strictEqual(GD.create({ mode: 'x' }, all).ok, false);
 });
+
+// ---- 電力・面積(js/sim/gpuphys.js・data/gpudies.js) ----
+require('../data/gpudies.js'); const PH = require('../js/sim/gpuphys.js');
+test('ダイのデータ: SKU → ダイが全 dGPU を覆い、ダイの種別・プロセス・面積・トランジスタ密度が妥当', () => {
+  const dg = SD.gpudies; const ids = new Set(dg.map((x) => x.id)); assert.strictEqual(ids.size, dg.length);
+  SD.gpus.forEach((g) => { assert.ok(SD.gpuSkuDie[g.id], g.id); assert.ok(ids.has(SD.gpuSkuDie[g.id]), g.id); assert.strictEqual(dg.find((x) => x.id === SD.gpuSkuDie[g.id]).uarch, g.uarch, g.id); });
+  // トランジスタ密度(MTr/mm²)はプロセスごとに近い値(NVIDIA 4N は 110〜135・Samsung 8N は 40〜50)
+  dg.filter((x) => x.node === 'TSMC 4N').forEach((x) => { const dn = x.transistorsB / x.areaMm2 * 1000; assert.ok(dn > 110 && dn < 135, x.id + ' ' + dn); });
+  dg.filter((x) => x.node === 'Samsung 8N').forEach((x) => { const dn = x.transistorsB / x.areaMm2 * 1000; assert.ok(dn > 40 && dn < 50, x.id + ' ' + dn); });
+});
+
+test('電力モデル: dGPU 52 SKU の TGP が ±15% に 90% 以上入る・1 件抜きでも 85% 以上・iGPU は出さない', () => {
+  const rows = SD.gpus.map((g) => PH.powerW(all, g) / g.tgpW - 1);
+  assert.ok(rows.filter((e) => Math.abs(e) <= 0.15).length / rows.length >= 0.9, JSON.stringify(rows.map((e) => +e.toFixed(2))));
+  const loo = SD.gpus.map((g) => { const k = PH.powerK(all, g.uarch, g.id); return k == null ? null : k * PH.rawP(g) / g.tgpW - 1; }).filter((e) => e != null);
+  assert.ok(loo.filter((e) => Math.abs(e) <= 0.15).length / loo.length >= 0.85);
+  // 演算量・帯域が増えると電力が増える
+  const g = all.find((x) => x.id === 'nv-rtx4070'); assert.ok(PH.powerW(all, Object.assign({}, g, { shaders: g.shaders * 1.5 })) > PH.powerW(all, g));
+  assert.strictEqual(PH.powerW(all, { shaders: 768, boostMHz: 2200, bwGBs: 76.8, uarch: 'RDNA 2' }) > 0, true);
+  assert.strictEqual(PH.powerK(all, 'Xe3'), null);
+});
+
+test('面積モデル: 係数は Ada+Blackwell と RDNA 2 だけ・ダイの面積が ±10% に入る・ベース SKU 構成ならダイの面積そのもの', () => {
+  const fit = PH.fitArea(all, SD.gpudies, SD.gpuSkuDie); assert.deepStrictEqual(Object.keys(fit).sort(), ['nv-4n', 'rdna2']); assert.strictEqual(fit['nv-4n'].n, 10); assert.strictEqual(fit.rdna2.n, 4);
+  const cfg = PH.dieConfigs(all, SD.gpudies, SD.gpuSkuDie);
+  ['AD107', 'AD104', 'AD102', 'GB203', 'GB202', 'Navi 23', 'Navi 21'].forEach((id) => { const c = cfg[id]; const f = fit[PH.GROUP[c.uarch]]; const p = f.coef[0] * c.shaders / 1000 + f.coef[1] * c.busBits / 32 + f.coef[2]; assert.ok(Math.abs(p / c.areaMm2 - 1) < 0.1, id + ' ' + p); });
+  // 1 件抜き(AD104 を外して当て直し)も ±15%
+  const f2 = PH.fitArea(all, SD.gpudies, SD.gpuSkuDie, 'AD104')['nv-4n']; const c = cfg.AD104; assert.ok(Math.abs((f2.coef[0] * c.shaders / 1000 + f2.coef[1] * c.busBits / 32 + f2.coef[2]) / c.areaMm2 - 1) < 0.15);
+  const g = all.find((x) => x.id === 'nv-rtx4070ti'); const r = PH.areaMm2(all, SD.gpudies, SD.gpuSkuDie, { uarch: 'Ada', shaders: g.shaders, busBits: g.busBits }, 'nv-rtx4070ti');
+  assert.strictEqual(r.basis, 'base'); assert.ok(Math.abs(r.areaMm2 - 294.5) < 1e-6);
+  assert.strictEqual(PH.areaMm2(all, SD.gpudies, SD.gpuSkuDie, { uarch: 'Ampere', shaders: 5888, busBits: 256 }, 'nv-rtx3070'), null, 'Ampere はダイが 3 種なので推定しない');
+  assert.strictEqual(PH.areaMm2(all, SD.gpudies, SD.gpuSkuDie, { uarch: 'RDNA 3', shaders: 3072, busBits: 192 }, null), null);
+});
+
+test('GPU 設計の評価に電力・面積が入る: A 再現は公表の面積・TGP と並ぶ。改良でユニットを増やすと面積・電力が増える', () => {
+  require('../js/sim/gpuphys.js');
+  const d = GD.create({ mode: 'reproduce', base: 'nv-rtx4070' }, all).design; const e = GD.evaluate(d, all);
+  assert.ok(Math.abs(e.area.areaMm2 - 294.5) < 1e-6 && e.baseArea.die === 'AD104' && e.basePower === 200);
+  assert.ok(Math.abs(e.powerW / 200 - 1) < 0.15);
+  const u = GD.setParam(GD.unlock(d).design, 'units', 60).design; const e2 = GD.evaluate(u, all);
+  assert.ok(e2.area.areaMm2 > e.area.areaMm2 && e2.powerW > e.powerW);
+  const a = GD.create({ mode: 'reproduce', base: 'nv-rtx3070' }, all).design; const ea = GD.evaluate(a, all);
+  assert.strictEqual(ea.area, null); assert.ok(ea.warnings.some((t) => /面積のモデルがありません/.test(t))); assert.ok(ea.baseArea && ea.baseArea.areaMm2 === 392.5);
+  const i = GD.create({ mode: 'reproduce', base: 'amd-780m' }, all).design; const ei = GD.evaluate(i, all); assert.strictEqual(ei.powerW, null); assert.strictEqual(ei.area, null);
+  const big = GD.setParam(GD.setParam(GD.unlock(d).design, 'units', 256).design, 'busBits', 512).design; assert.ok(GD.evaluate(big, all).warnings.some((t) => /800mm²/.test(t)));
+});

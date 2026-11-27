@@ -110,7 +110,18 @@
       base = { id: bg.id, name: bg.name, pub: bg.openclScore || null, pred: bp };
       if (predicted != null && bp) vsBase = predicted / bp - 1;
     }
-    return { shaders: sh, bwGBs: bw, tflops: tf, predicted, base, vsBase, warnings: w, uarch: d.uarch, cls: d.cls };
+    // 電力・面積(js/sim/gpuphys.js。dGPU のみ。面積は係数を当てられる世代の群だけ)
+    const PH = root.SDS && root.SDS.gpuphys; const SDD = root.SDS_DATA || {};
+    let powerW = null; let area = null; let basePower = null; let baseArea = null;
+    if (PH && d.cls !== 'igpu') {
+      powerW = PH.powerW(all, g);
+      area = PH.areaMm2(all, SDD.gpudies, SDD.gpuSkuDie, { uarch: d.uarch, shaders: sh, busBits: d.busBits }, d.baseId);
+      if (powerW == null) w.push('この世代には TGP のある GPU が無く、電力を推定できません');
+      if (!area) w.push('この世代はダイ面積のモデルがありません(ダイが 4 種未満で係数を当てられません)。A 再現のダイ面積の公表値だけを出します');
+      if (area && area.areaMm2 > 800) w.push('ダイ面積が 800mm² を超えます(露光の 1 ショットの限界は約 858mm² といわれ、これ以上はチップレットが必要)');
+    }
+    if (bg && SDD.gpuSkuDie && SDD.gpudies) { const dd = SDD.gpudies.find((x) => x.id === SDD.gpuSkuDie[bg.id]); if (dd) baseArea = { areaMm2: dd.areaMm2, die: dd.id, node: dd.node, transistorsB: dd.transistorsB }; basePower = bg.tgpW || null; }
+    return { shaders: sh, bwGBs: bw, tflops: tf, predicted, base, vsBase, warnings: w, uarch: d.uarch, cls: d.cls, powerW, area, basePower, baseArea };
   }
 
   const api = { UNIT, LIM, FIELDS, designable, busOf, paramsOf, shadersOf, bandwidthOf, create, setParam, unlock, evaluate };
