@@ -2,6 +2,17 @@
 // 評価はスコア(Geekbench 7 OpenCL の推定)・演算量・帯域・ベースとの差・警告。面積・電力・ダイ表示は未実装。
 (function (root) {
   'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const COL = { mem: '#7a5fa8', io: '#6b7a85', l2: '#c9922e', gpc: '#2f6f9f', unit: '#7fb8dc' };
+  // 模式図を SVG にする(ダイの外形・ブロック。色は種類ごと。ホバーで名前)
+  function dieSvg(fp) {
+    const pad = 4; const sc = 520 / fp.widthMm; const w = fp.widthMm * sc; const hh = fp.heightMm * sc;
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `${-pad} ${-pad} ${w + 2 * pad} ${hh + 2 * pad}`); svg.setAttribute('width', String(Math.round(w + 2 * pad))); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'GPU ダイの模式図'); svg.setAttribute('id', 'gd-svg');
+    const rc = (x, y, ww, h2, fill, stroke, title) => { const r = document.createElementNS(NS, 'rect'); r.setAttribute('x', String(x * sc)); r.setAttribute('y', String(y * sc)); r.setAttribute('width', String(Math.max(0, ww * sc))); r.setAttribute('height', String(Math.max(0, h2 * sc))); r.setAttribute('fill', fill); if (stroke) { r.setAttribute('stroke', stroke); r.setAttribute('stroke-width', '1'); } if (title) { const t = document.createElementNS(NS, 'title'); t.textContent = title; r.appendChild(t); } svg.appendChild(r); return r; };
+    rc(0, 0, fp.widthMm, fp.heightMm, '#1d2a33', '#8a9aa5', 'ダイの外形');
+    ['mem', 'io', 'l2', 'gpc', 'unit'].forEach((k) => fp.blocks.filter((b) => b.kind === k).forEach((b) => rc(b.x, b.y, b.w, b.h, k === 'gpc' ? '#16384f' : COL[k], k === 'gpc' ? COL.gpc : null, b.label + (b.units ? '(' + b.units + ' ユニット)' : ''))));
+    return svg;
+  }
   function openGpuDesign() {
     const { h } = root.SDS.ui.dom; const DG = root.SDS.ui.dialogs; const GD = root.SDS.model.gpudesign; const GPN = root.SDS.ui.gpupanel;
     const D = root.SDS_DATA || {};
@@ -61,11 +72,15 @@
         h('tr', null, h('td', { text: '電力(TGP)の推定' }), h('th', { text: ev.powerW == null ? '—' : fmt(ev.powerW) + ' W' }), h('td', { text: ev.basePower ? fmt(ev.basePower) + ' W' : '—' })),
         h('tr', null, h('td', { text: 'ダイ面積の推定' }), h('th', { text: fa(ev.area) }), h('td', { text: ev.baseArea ? fmt(ev.baseArea.areaMm2, 1) + ' mm²(' + ev.baseArea.die + '・' + ev.baseArea.node + '・' + ev.baseArea.transistorsB + ' 十億トランジスタ)' : '—' })),
         h('tr', null, h('td', { text: '性能 / 電力(OpenCL ÷ W)' }), h('td', { text: ev.predicted != null && ev.powerW ? fmt(ev.predicted / ev.powerW, 0) : '—' }), h('td', { text: ev.base && ev.basePower && ev.base.pred ? fmt(ev.base.pred / ev.basePower, 0) : '—' }))));
+      // ダイの模式図(SVG)。面積はモデルの推定、なければベースの公表値、なければ仮寸法
+      const am = ev.area ? ev.area.areaMm2 : ev.baseArea ? ev.baseArea.areaMm2 : null; const fpn = GD.floorplan(design, am);
+      out.appendChild(h('h4', { text: 'ダイの模式図' + (am ? `(約 ${fmt(fpn.widthMm, 1)} × ${fmt(fpn.heightMm, 1)} mm・${fmt(am, 0)} mm²)` : '(寸法は仮)') }));
+      out.appendChild(dieSvg(fpn)); out.appendChild(h('p', { class: 'small', text: fpn.note + `。${fpn.groupName} ${fpn.groups}・メモリ ${fpn.memCtrl} ブロック` }));
       if (ev.warnings.length) out.appendChild(h('ul', { class: 'warn small' }, ev.warnings.map((t) => h('li', { text: t }))));
     }
     render();
     DG.open('GPU 設計', h('div', { class: 'gpudesign-dialog', style: 'padding:10px 14px;overflow:auto' },
-      h('p', { class: 'note', text: 'GPU を CPU と同じ 4 つのモードで設計します。シェーダー数 = ユニット数 × ユニットあたり、帯域 = バス幅 ÷ 8 × 転送速度。スコアは「GPU プリセット」と同じモデルで推定します(学習内の精度。dGPU は 52 SKU 中 51 が ±10%、iGPU は低め)。電力は TGP の推定(52 SKU で ±15% 以内)、面積はダイが 4 種以上ある世代(Ada・Blackwell・RDNA 2)だけ推定します。ダイ表示は未実装です。Apple・Adreno・Mali は仕様が非公開のため設計できません。' }),
+      h('p', { class: 'note', text: 'GPU を CPU と同じ 4 つのモードで設計します。シェーダー数 = ユニット数 × ユニットあたり、帯域 = バス幅 ÷ 8 × 転送速度。スコアは「GPU プリセット」と同じモデルで推定します(学習内の精度。dGPU は 52 SKU 中 51 が ±10%、iGPU は低め)。電力は TGP の推定(52 SKU で ±15% 以内)、面積はダイが 4 種以上ある世代(Ada・Blackwell・RDNA 2)だけ推定します。ダイの図は写真ではなく概念図です。Apple・Adreno・Mali は仕様が非公開のため設計できません。' }),
       h('div', null, h('label', null, 'モード ', modeSel), ' ', rBase, rA, rB, rU, rC, createB),
       msg, h('div', null, h('label', null, '名前 ', nameI)), params, derived, h('div', null, unlockB, ' ', useB), out));
   }

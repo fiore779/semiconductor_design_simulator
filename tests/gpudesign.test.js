@@ -99,3 +99,23 @@ test('GPU 設計の評価に電力・面積が入る: A 再現は公表の面積
   const i = GD.create({ mode: 'reproduce', base: 'amd-780m' }, all).design; const ei = GD.evaluate(i, all); assert.strictEqual(ei.powerW, null); assert.strictEqual(ei.area, null);
   const big = GD.setParam(GD.setParam(GD.unlock(d).design, 'units', 256).design, 'busBits', 512).design; assert.ok(GD.evaluate(big, all).warnings.some((t) => /800mm²/.test(t)));
 });
+
+// ---- ダイの模式図(段階 3) ----
+test('ダイの模式図: ユニット数・メモリ数・面積が設計どおりで、ブロックはダイの内側・重ならない', () => {
+  const eps = 1e-6;
+  const check = (id, area) => {
+    const d = GD.create({ mode: 'reproduce', base: id }, all).design; const f = GD.floorplan(d, area);
+    assert.ok(Math.abs(f.widthMm * f.heightMm - (area || 100)) < 1e-6);
+    const units = f.blocks.filter((b) => b.kind === 'unit'); assert.strictEqual(units.length, Math.round(d.units), id);
+    assert.strictEqual(f.blocks.filter((b) => b.kind === 'mem').length, d.busBits / 32, id); assert.strictEqual(f.memCtrl, d.busBits / 32);
+    f.blocks.forEach((b) => { assert.ok(b.x >= -eps && b.y >= -eps && b.x + b.w <= f.widthMm + eps && b.y + b.h <= f.heightMm + eps && b.w > 0 && b.h > 0, id + ' ' + b.id); });
+    // 最上位のブロック(mem・io・l2・gpc)は重ならない
+    const top = f.blocks.filter((b) => b.kind !== 'unit'); for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++) { const a = top[i]; const b = top[j]; assert.ok(a.x + a.w <= b.x + eps || b.x + b.w <= a.x + eps || a.y + a.h <= b.y + eps || b.y + b.h <= a.y + eps, `${id}: ${a.id} と ${b.id}`); }
+    // ユニットは自分のグループの内側
+    units.forEach((u) => { const p = f.blocks.find((b) => b.id === u.parent); assert.ok(u.x >= p.x - eps && u.y >= p.y - eps && u.x + u.w <= p.x + p.w + eps && u.y + u.h <= p.y + p.h + eps, u.id); });
+    return f;
+  };
+  check('nv-rtx4070', 294.5); check('nv-rtx4090', 608.5); check('amd-rx7900xtx', null); check('intel-arc-a770', 406); check('nv-rtx5050', 149); check('amd-rx6500xt', 107);
+  assert.strictEqual(check('nv-rtx4090', 608.5).groups, 11); // 128 SM ÷ 12 ≒ 11
+  assert.ok(/概念図/.test(GD.floorplan(GD.create({ mode: 'new', uarch: 'Ada', cls: 'dgpu' }, all).design, null).note));
+});

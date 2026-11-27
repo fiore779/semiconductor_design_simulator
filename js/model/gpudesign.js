@@ -124,7 +124,42 @@
     return { shaders: sh, bwGBs: bw, tflops: tf, predicted, base, vsBase, warnings: w, uarch: d.uarch, cls: d.cls, powerW, area, basePower, baseArea };
   }
 
-  const api = { UNIT, LIM, FIELDS, designable, busOf, paramsOf, shadersOf, bandwidthOf, create, setParam, unlock, evaluate };
+  // ---- ダイの模式図(段階 3)。写真ではなく、設計のパラメータから描く概念図(ブロックの位置関係は各社の公開ブロック図の GPC / シェーダーエンジン / レンダースライス・L2・メモリコントローラ・PCIe の並びに倣った推定) ----
+  // 1 グループ(GPC・シェーダーエンジン・レンダースライス)あたりのユニット数の目安(模式図用。実物は SKU・ダイで違う): NVIDIA 12・AMD 16・Intel 4(Alchemist 8 スライス × 4・Battlemage 5 × 4 は公表の構成)
+  const GROUP_SIZE = { NVIDIA: 12, AMD: 16, Intel: 4 };
+  const GROUP_NAME = { NVIDIA: 'GPC', AMD: 'シェーダーエンジン', Intel: 'レンダースライス' };
+  // areaMm2 = ダイ面積(推定または公表。null なら 100mm² 相当の仮寸法)。縦横比は 1.15(仮)。返り値: { widthMm, heightMm, areaKnown, blocks, groups, memCtrl, note }
+  function floorplan(d, areaMm2) {
+    const U = UNIT[d.uarch]; const known = typeof areaMm2 === 'number' && areaMm2 > 0;
+    const A = known ? areaMm2 : 100; const aspect = 1.15; const H = Math.sqrt(A / aspect); const W = A / H;
+    const units = Math.max(1, Math.round(d.units)); const gs = U ? GROUP_SIZE[U.brand] : 12;
+    const nG = Math.max(1, Math.round(units / gs)); const nM = Math.max(1, Math.round(d.busBits / 32));
+    const blocks = []; const mW = W * 0.075; const ioH = H * 0.09; const l2H = H * 0.08; const gap = Math.min(W, H) * 0.006;
+    // メモリ(PHY)は左右の縁に縦に並べる
+    const nl = Math.ceil(nM / 2); const nr = nM - nl;
+    const colM = (n, x, side) => { for (let i = 0; i < n; i++) { const h = (H - ioH) / n; blocks.push({ id: 'mem-' + side + i, kind: 'mem', label: 'メモリ ' + (side === 'L' ? i + 1 : nl + i + 1), x, y: i * h + gap, w: mW - gap, h: h - 2 * gap }); } };
+    colM(nl, 0, 'L'); colM(nr, W - mW + gap, 'R');
+    // 下の帯: PCIe・表示・メディアなど
+    blocks.push({ id: 'io', kind: 'io', label: 'PCIe・表示・メディア・GigaThread など', x: mW, y: H - ioH + gap, w: W - 2 * mW, h: ioH - gap });
+    // 中央: 上段・下段に GPC を並べ、間に L2 の帯
+    const cx = mW; const cw = W - 2 * mW; const cy = 0; const ch = H - ioH;
+    const rows = nG >= 2 ? 2 : 1; const top = Math.ceil(nG / rows); const bottom = nG - top;
+    const bandH = rows === 2 ? (ch - l2H) / 2 : ch - l2H;
+    blocks.push({ id: 'l2', kind: 'l2', label: 'L2 キャッシュ' + (U && U.brand === 'AMD' ? '・Infinity Cache' : ''), x: cx, y: bandH, w: cw, h: l2H });
+    let g = 0; let rem = units;
+    const place = (n, y0, hh) => { for (let i = 0; i < n; i++, g++) {
+      const gw = cw / n; const gx = cx + i * gw; const share = Math.round(rem / (nG - g)); rem -= share;
+      const gb = { id: 'gpc' + g, kind: 'gpc', label: (U ? GROUP_NAME[U.brand] : 'GPC') + ' ' + (g + 1), x: gx + gap, y: y0 + gap, w: gw - 2 * gap, h: hh - 2 * gap, units: share };
+      blocks.push(gb);
+      const cols = Math.max(1, Math.ceil(Math.sqrt(share * gb.w / gb.h))); const rws = Math.ceil(share / cols); const tw = gb.w / cols; const th = gb.h / rws;
+      for (let k = 0; k < share; k++) blocks.push({ id: gb.id + '-u' + k, kind: 'unit', label: (U ? U.unit : 'ユニット'), x: gb.x + (k % cols) * tw + tw * 0.06, y: gb.y + Math.floor(k / cols) * th + th * 0.06, w: tw * 0.88, h: th * 0.88, parent: gb.id });
+    } };
+    place(top, cy, bandH); if (rows === 2) place(bottom, bandH + l2H, bandH);
+    return { widthMm: W, heightMm: H, areaKnown: known, blocks, groups: nG, memCtrl: nM, groupName: U ? GROUP_NAME[U.brand] : 'GPC',
+      note: '写真ではなく、設計のパラメータから描いた概念図です(' + (U ? GROUP_NAME[U.brand] : 'GPC') + ' 1 つあたり約 ' + gs + ' ユニット・メモリ 32bit ごとに 1 ブロック・縦横比 1.15 は仮)。実物の配置・ブロックの大きさとは違います' + (known ? '' : '。ダイ面積が不明なので寸法は仮(100mm² 相当)') };
+  }
+
+  const api = { floorplan, GROUP_SIZE, UNIT, LIM, FIELDS, designable, busOf, paramsOf, shadersOf, bandwidthOf, create, setParam, unlock, evaluate };
   root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.gpudesign = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
