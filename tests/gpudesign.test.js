@@ -152,3 +152,23 @@ test('iGPU の面積: CPU プリセットの写真の枠の GPU ブロック。�
   assert.strictEqual(e2.area, null); assert.ok(e2.warnings.some((t) => /ユニット数を変えた設計の面積を推定しません/.test(t))); assert.ok(e2.baseArea);
   const n = GD.evaluate(GD.create({ mode: 'reproduce', base: 'intel-arc185h' }, all2).design, all2); assert.strictEqual(n.area, null); assert.ok(n.warnings.some((t) => /未取得/.test(t)));
 });
+
+// ---- 熱(必要な冷却器の熱抵抗) ----
+test('熱: 必要な熱抵抗 = (Tj 上限 − 周囲)/ 電力 − ダイの熱抵抗。電力が増えるほど小さく、成立しない条件は feasible:false', () => {
+  const t = PH.thermalNeed({ powerW: 200, areaMm2: 294.5, tAmbC: 25, tjMaxC: 100 });
+  const rDie = 0.3e-3 / (150 * 294.5e-6); assert.ok(Math.abs(t.rDieKW - rDie) < 1e-12);
+  assert.ok(Math.abs(t.rMaxKW - (75 / 200 - rDie)) < 1e-12); assert.ok(Math.abs(t.fluxWmm2 - 200 / 294.5) < 1e-12); assert.ok(t.feasible);
+  assert.ok(PH.thermalNeed({ powerW: 300, areaMm2: 294.5, tAmbC: 25, tjMaxC: 100 }).rMaxKW < t.rMaxKW);
+  assert.strictEqual(PH.thermalNeed({ powerW: 1e6, areaMm2: 294.5, tAmbC: 25, tjMaxC: 100 }).feasible, false);
+  assert.strictEqual(PH.thermalNeed({ powerW: 200, areaMm2: 0, tAmbC: 25, tjMaxC: 100 }), null);
+  assert.strictEqual(PH.thermalNeed({ powerW: 200, areaMm2: 300, tAmbC: 100, tjMaxC: 90 }), null, 'Tj 上限が周囲以下');
+  // 世代内の電力密度の範囲(公表の TGP ÷ ダイ面積)。Ada は 0.5〜1.0 W/mm² 付近
+  const fr = PH.fluxRange(all, SD.gpudies, SD.gpuSkuDie, 'Ada'); assert.ok(fr && fr.n === 9 && fr.min > 0.3 && fr.max < 1.2, JSON.stringify(fr));
+  assert.strictEqual(PH.fluxRange(all, SD.gpudies, SD.gpuSkuDie, 'Xe3'), null);
+  // R が必要以下の冷却だけ(仮置きの値)
+  const cool = [{ name: 'a', rK_W: 0.2 }, { name: 'b', rK_W: 0.35 }, { name: 'c', rK_W: 1.2 }, { name: 'x' }];
+  assert.deepStrictEqual(PH.coolingsWithin(cool, 0.36).map((c) => c.name), ['a', 'b']);
+  // 設計の評価の電力・面積から実際に求まる(RTX 4070 の再現)
+  const e = GD.evaluate(GD.create({ mode: 'reproduce', base: 'nv-rtx4070' }, all).design, all);
+  const tn = PH.thermalNeed({ powerW: e.powerW, areaMm2: e.area.areaMm2, tAmbC: 25, tjMaxC: 100 }); assert.ok(tn.rMaxKW > 0.2 && tn.rMaxKW < 0.5, String(tn.rMaxKW));
+});

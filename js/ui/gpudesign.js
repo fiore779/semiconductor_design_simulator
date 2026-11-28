@@ -43,6 +43,9 @@
     const inputs = {};
     const FLD = [['units', 'ユニット数', 1], ['perUnit', 'ユニットあたりシェーダー', 1], ['boostMHz', 'クロック MHz', 10], ['busBits', 'バス幅 bit', 32], ['rateGbps', '転送速度 Gbps/ピン', 0.1]];
     const derived = h('p', { id: 'gd-derived', class: 'small' });
+    // 熱の条件(周囲温度・Tj 上限。既定は data/cooling.js の仮置きの 25℃・100℃)
+    const ambI = h('input', { type: 'number', id: 'gd-amb', value: '25', step: '1', style: 'width:5em', 'aria-label': '周囲温度' }); const tjI = h('input', { type: 'number', id: 'gd-tj', value: '100', step: '1', style: 'width:5em', 'aria-label': 'Tj 上限' });
+    [ambI, tjI].forEach((i) => i.addEventListener('change', () => render()));
     const nameI = h('input', { type: 'text', id: 'gd-name', style: 'width:22em', 'aria-label': '設計の名前' });
     FLD.forEach(([k, label, step]) => { const i = h('input', { type: 'number', id: 'gd-' + k, step: String(step), style: 'width:7em' }); inputs[k] = i; i.addEventListener('change', () => { const r = GD.setParam(design, k, i.value); if (r.ok) { design = r.design; msg.textContent = ''; } else { msg.textContent = r.error; } render(); }); params.appendChild(h('label', { style: 'margin-right:12px' }, label + ' ', i)); });
     nameI.addEventListener('input', () => { if (design) design.name = nameI.value; });
@@ -76,6 +79,15 @@
         h('tr', null, h('td', { text: '電力(TGP)の推定' }), h('th', { text: ev.powerW == null ? '—' : fmt(ev.powerW) + ' W' }), h('td', { text: ev.basePower ? fmt(ev.basePower) + ' W' : '—' })),
         h('tr', null, h('td', { text: 'ダイ面積の推定' }), h('th', { text: fa(ev.area) }), h('td', { text: ev.baseArea ? fmt(ev.baseArea.areaMm2, 1) + ' mm²(' + ev.baseArea.die + '・' + ev.baseArea.node + (ev.baseArea.transistorsB ? '・' + ev.baseArea.transistorsB + ' 十億トランジスタ' : '') + ')' : '—' })),
         h('tr', null, h('td', { text: '性能 / 電力(OpenCL ÷ W)' }), h('td', { text: ev.predicted != null && ev.powerW ? fmt(ev.predicted / ev.powerW, 0) : '—' }), h('td', { text: ev.base && ev.basePower && ev.base.pred ? fmt(ev.base.pred / ev.basePower, 0) : '—' }))));
+      // 熱: 必要な冷却器の熱抵抗(dGPU のみ。電力とダイ面積がそろうとき)
+      const PHY = root.SDS.gpuphys; const am0 = ev.area ? ev.area.areaMm2 : ev.baseArea && !ev.baseArea.soc ? ev.baseArea.areaMm2 : null;
+      const th = PHY && ev.powerW && am0 ? PHY.thermalNeed({ powerW: ev.powerW, areaMm2: am0, tAmbC: +ambI.value, tjMaxC: +tjI.value }) : null;
+      const fr = PHY ? PHY.fluxRange(all, D.gpudies, D.gpuSkuDie, design.uarch) : null;
+      out.appendChild(h('h4', { text: '熱(必要な冷却器)' }));
+      out.appendChild(th ? h('div', null,
+        h('p', { class: 'small', id: 'gd-thermal', text: `電力密度 ${th.fluxWmm2.toFixed(2)} W/mm²${fr ? `(同じ世代の dGPU の公表値は ${fr.min.toFixed(2)}〜${fr.max.toFixed(2)})` : ''}。周囲 ${th.tAmbC}℃・Tj 上限 ${th.tjMaxC}℃ に収めるには、冷却器の熱抵抗が ${th.feasible ? th.rMaxKW.toFixed(3) + ' K/W 以下' : '(0 以下: 電力に対して余裕がなく、成立しない)'}が必要です(ダイの熱抵抗 ${th.rDieKW.toFixed(4)} K/W を含む)。` }),
+        th.feasible ? h('p', { class: 'small', text: '冷却のプリセット(CPU 向け・ほぼ根拠なしの仮置き)で足りるもの: ' + (PHY.coolingsWithin(D.cooling, th.rMaxKW).map((c) => c.name + '(' + c.rK_W + ')').join('、') || 'なし') + '。GPU カードの冷却器の熱抵抗のデータはなく、Tj は出しません。' }) : null)
+        : h('p', { class: 'small', text: '電力とダイ面積がそろわないので、熱の評価はできません(iGPU・面積モデルのない世代の改良など)。' }));
       // ダイの模式図(SVG)。面積はモデルの推定、なければベースの公表値、なければ仮寸法
       const am = ev.area ? ev.area.areaMm2 : ev.baseArea ? ev.baseArea.areaMm2 : null; const fpn = GD.floorplan(design, am);
       out.appendChild(h('h4', { text: 'ダイの模式図' + (am ? `(約 ${fmt(fpn.widthMm, 1)} × ${fmt(fpn.heightMm, 1)} mm・${fmt(am, 0)} mm²)` : '(寸法は仮)') }));
@@ -103,7 +115,7 @@
     DG.open('GPU 設計', h('div', { class: 'gpudesign-dialog', style: 'padding:10px 14px;overflow:auto' },
       h('p', { class: 'note', text: 'GPU を CPU と同じ 4 つのモードで設計します。シェーダー数 = ユニット数 × ユニットあたり、帯域 = バス幅 ÷ 8 × 転送速度。スコアは「GPU プリセット」と同じモデルで推定します(学習内の精度。dGPU は 52 SKU 中 51 が ±10%、iGPU は低め)。電力は TGP の推定(52 SKU で ±15% 以内)、面積はダイが 4 種以上ある世代(Ada・Blackwell・RDNA 2)だけ推定します。ダイの図は写真ではなく概念図です。Apple・Adreno・Mali は仕様が非公開のため設計できません。' }),
       h('div', null, h('label', null, 'モード ', modeSel), ' ', rBase, rA, rB, rU, rC, createB),
-      msg, h('div', null, h('label', null, '名前 ', nameI)), params, derived, h('div', null, unlockB, ' ', useB, ' ', saveB), out, h('h4', { text: '保存した設計の比較' }), savedBox));
+      msg, h('div', null, h('label', null, '名前 ', nameI)), params, derived, h('div', { class: 'small' }, h('label', null, '周囲温度 ℃ ', ambI), ' ', h('label', null, 'Tj 上限 ℃ ', tjI), '(既定は冷却データの仮置き)'), h('div', null, unlockB, ' ', useB, ' ', saveB), out, h('h4', { text: '保存した設計の比較' }), savedBox));
   }
   root.SDS.ui.gpudesign = { openGpuDesign };
 })(window);

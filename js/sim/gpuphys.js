@@ -83,7 +83,27 @@
     const m = (root.SDS_DATA || {}).presetIgpu || {}; const k = Object.keys(m).find((id) => m[id].igpuId === gpuId); return k || null;
   }
 
-  const api = { socGpuArea, presetOfGpu, PA, PB, PER, GROUP, powerK, powerW, rawP, fitArea, dieConfigs, areaMm2 };
+  // ---- 熱(段階 4) ----
+  // GPU 用の冷却器の熱抵抗のデータはない(data/cooling.js は CPU 向けで、ほぼ全部が根拠なしの仮置き)。そこで Tj を当てずに、**必要な冷却器の熱抵抗**を逆算する:
+  //   R_必要 = (Tj 上限 − 周囲温度)/ 電力 − R_ダイ(R_ダイ = t / (k・A)。t = 0.3mm・k = 150W/mK は thermal.js の仮の既定値)。R_冷却器 ≤ R_必要 なら Tj 上限に収まる。
+  // 電力密度(W/mm²)は電力 ÷ ダイ面積。同じ世代の dGPU の公表値(TGP ÷ ダイ面積)の範囲と比べる。
+  const T_DIE_MM = 0.3; const K_SI = 150;
+  function thermalNeed(o) {
+    const P = o.powerW; const A = o.areaMm2; const amb = o.tAmbC; const tj = o.tjMaxC;
+    if (!(P > 0) || !(A > 0) || !isFinite(amb) || !isFinite(tj) || tj <= amb) return null;
+    const rDie = (T_DIE_MM * 1e-3) / (K_SI * A * 1e-6); const rMax = (tj - amb) / P - rDie;
+    return { fluxWmm2: P / A, rDieKW: rDie, rMaxKW: rMax, tAmbC: amb, tjMaxC: tj, feasible: rMax > 0 };
+  }
+  // 世代内の dGPU の電力密度(TGP ÷ ダイ面積)の最小・最大(dies = data/gpudies.js、skuDie = SKU → ダイ)
+  function fluxRange(all, dies, skuDie, uarch) {
+    const v = [];
+    (all || []).forEach((g) => { if (g.uarch !== uarch || isI(g) || !(g.tgpW > 0)) return; const d = (dies || []).find((x) => x.id === (skuDie || {})[g.id]); if (d && d.areaMm2 > 0) v.push(g.tgpW / d.areaMm2); });
+    return v.length ? { min: Math.min(...v), max: Math.max(...v), n: v.length } : null;
+  }
+  // 冷却のプリセット(data/cooling.js)のうち、R が必要以下のもの(仮置きの値であることは呼び出し側が表示する)
+  function coolingsWithin(cooling, rMaxKW) { return (cooling || []).filter((c) => typeof c.rK_W === 'number' && c.rK_W <= rMaxKW); }
+
+  const api = { thermalNeed, fluxRange, coolingsWithin, socGpuArea, presetOfGpu, PA, PB, PER, GROUP, powerK, powerW, rawP, fitArea, dieConfigs, areaMm2 };
   root.SDS = root.SDS || {}; root.SDS.gpuphys = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
