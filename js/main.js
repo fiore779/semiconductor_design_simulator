@@ -257,8 +257,10 @@
     scheduleSave();
     return true;
   }
-  function undo() { dragRun = false; const d = history.undo(); if (d) applyHistory(d); }
-  function redo() { dragRun = false; const d = history.redo(); if (d) applyHistory(d); }
+  const gws = () => (S.ui.gpuws && S.ui.gpuws.active() ? S.ui.gpuws : null); // GPU 画面のあいだは、元に戻す・保存などを GPU の設計に振り分ける
+  function leaveGpu() { if (S.ui.gpuws && S.ui.gpuws.active()) S.ui.gpuws.leave(); }
+  function undo() { if (gws()) { gws().undo(); return; } dragRun = false; const d = history.undo(); if (d) applyHistory(d); }
+  function redo() { if (gws()) { gws().redo(); return; } dragRun = false; const d = history.redo(); if (d) applyHistory(d); }
   function jumpTo(i) { dragRun = false; const d = history.jumpTo(i); if (d) applyHistory(d); }
   function applyHistory(d) { design = d; propMsg = ''; paramMsgs = {}; pkgMsgs = {}; mixMsgs = {}; libMsg = ''; if (view) view.setDesign(design); renderAll(); scheduleSave(); }
 
@@ -466,6 +468,7 @@
 
   // ---- 保存・開く ----
   function save() {
+    if (gws()) { gws().save(); return; }
     if (!design) return;
     S.ui.exportpanel.download(DS.serialize(design), S.ui.exporter.safeFileName(design.name, '.sds.json'), 'application/json');
     notify('設計をファイルに保存しました(ダウンロード)。', 'info');
@@ -477,6 +480,8 @@
     const rd = new FileReader();
     rd.onerror = () => notify('✗ ファイルを読めませんでした', 'err');
     rd.onload = () => {
+      if (S.ui.gpuws && S.ui.gpuws.isGpuFile(String(rd.result))) { S.ui.gpuws.loadText(String(rd.result)); return; } // GPU 設計のファイルは GPU 画面で開く
+      leaveGpu();
       const r = DS.parse(String(rd.result));
       if (!r.ok) { notify(`✗ 開けません: ${r.reason}`, 'err'); return; }
       if (!confirmDiscard()) return;
@@ -487,10 +492,12 @@
 
   // ---- 比較・書き出し(設計は変更しない。評価をやり直すだけ) ----
   function openCompare() {
+    if (gws()) { gws().openCompare(); return; }
     if (!design || !lastEval) return;
     S.ui.comparepanel.openCompare({ design, ev: lastEval, presets: ctx.presets, baseline, evaluate: (d) => EV.evaluate(d, ctx) });
   }
   function openExport() {
+    if (gws()) { gws().openExport(); return; }
     if (!design || !lastEval) return;
     S.ui.exportpanel.openExport({ design, ev: lastEval, notify, getCurrent: () => (design && lastEval ? { design, ev: lastEval } : null), captureDie: (w) => (view && view.captureCanvas ? view.captureCanvas(w) : null) });
   }
@@ -545,8 +552,8 @@
   }
 
   // ---- イベント ----
-  $('m-new').addEventListener('click', openNew);
-  $('m-preset').addEventListener('click', openPresets);
+  $('m-new').addEventListener('click', () => { leaveGpu(); openNew(); });
+  $('m-preset').addEventListener('click', () => { leaveGpu(); openPresets(); });
   $('m-settings').addEventListener('click', openSettings);
   $('m-history').addEventListener('click', () => DG.openHistory());
   $('m-open').addEventListener('click', () => $('fileinput').click());
@@ -569,7 +576,8 @@
     try { const M = S.sim.memory; const m = design.presetId && M ? M.evaluate({ id: design.presetId, cfg: { mem: design.cfg && design.cfg.mem } }) : null; if (m && m.active && m.bwGBs > 0) memBwGBs = m.bwGBs; } catch (e) { memBwGBs = null; }
     return { ok: true, presetId: design.presetId || null, memBwGBs, name: design.name, st: st.score, mt: mt.score, stPub: b.st && typeof b.st.published === 'number' ? b.st.published : null, mtPub: b.mt && typeof b.mt.published === 'number' ? b.mt.published : null, l3MB: cfg && typeof cfg.l3MB === 'number' ? cfg.l3MB : null };
   }
-  $('m-gpudesign').addEventListener('click', () => { if (S.ui.gpudesign) S.ui.gpudesign.openGpuDesign(); });
+  if (S.ui.gpuws) S.ui.gpuws.onLeave = () => { renderButtons(); };
+  $('m-gpudesign').addEventListener('click', () => { if (S.ui.gpuws) S.ui.gpuws.toggle(notify); });
   $('m-combo').addEventListener('click', () => { if (S.ui.combopanel) S.ui.combopanel.openCombo({ cpuScores }); });
   $('m-undo').addEventListener('click', undo);
   $('m-redo').addEventListener('click', redo);

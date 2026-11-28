@@ -186,7 +186,48 @@
       note: '写真ではなく、設計のパラメータから描いた概念図です(' + (U ? GROUP_NAME[U.brand] : 'GPC') + ' 1 つあたり約 ' + gs + ' ユニット・メモリ 32bit ごとに 1 ブロック・縦横比 1.15 は仮)。実物の配置・ブロックの大きさとは違います' + (known ? '' : '。ダイ面積が不明なので寸法は仮(100mm² 相当)') };
   }
 
-  const api = { sanitize, compareRows, floorplan, GROUP_SIZE, UNIT, LIM, FIELDS, designable, busOf, paramsOf, shadersOf, bandwidthOf, create, setParam, unlock, evaluate };
+  // ---- ファイル(GPU 設計の保存・読み込み。メイン画面の「保存」「開く」)----
+  const FILE_ID = 'sds-gpu-design';
+  function serializeFile(design, board) { return JSON.stringify({ format: FILE_ID, version: 1, design, board: board || null }, null, 2); }
+  function isGpuFile(text) { try { const o = JSON.parse(text); return !!o && o.format === FILE_ID; } catch (e) { return false; } }
+  function parseFile(text) {
+    let o; try { o = JSON.parse(text); } catch (e) { return fail('JSON として読めません'); }
+    if (!o || o.format !== FILE_ID) return fail('GPU 設計のファイルではありません');
+    const d = sanitize(o.design); if (!d.ok) return fail(d.error);
+    let board = null; const GB = root.SDS && root.SDS.model && root.SDS.model.gpuboard;
+    if (o.board != null) { if (!GB) return fail('ボード設計のモジュールが読み込まれていません'); const b = GB.sanitize(o.board); if (!b.ok) return fail('ボード: ' + b.error); board = b.board; }
+    return { ok: true, design: d.design, board };
+  }
+  // ---- ブロックの詳細(模式図のブロックを選んだときのカード)。fp = floorplan の結果。board = ボード(あれば) ----
+  function blockInfo(d, ev, fp, board, blockId) {
+    const b = (fp.blocks || []).find((x) => x.id === blockId); if (!b) return null;
+    const U = UNIT[d.uarch]; const unitName = U ? U.unit : 'ユニット'; const lines = []; const areaMm2 = b.w * b.h; const dieMm2 = fp.widthMm * fp.heightMm;
+    const share = (x) => (x / dieMm2 * 100).toFixed(1) + '%';
+    let title = b.label;
+    if (b.kind === 'unit') {
+      const g = fp.blocks.find((x) => x.id === b.parent);
+      title = unitName + '(' + (g ? g.label : 'グループ') + ')';
+      lines.push(unitName + ' 1 個 = シェーダー ' + d.perUnit + ' 本');
+      lines.push('1 ' + unitName + ' あたりの演算量 ' + (d.perUnit * 2 * d.boostMHz / 1e6).toFixed(3) + ' TFLOPS(クロック ' + d.boostMHz + 'MHz)');
+    } else if (b.kind === 'gpc') {
+      lines.push(unitName + ' ' + b.units + ' 個 = シェーダー ' + b.units * d.perUnit + ' 本');
+      lines.push('演算量 ' + (b.units * d.perUnit * 2 * d.boostMHz / 1e6).toFixed(2) + ' TFLOPS(全体の ' + (b.units / Math.max(1, Math.round(d.units)) * 100).toFixed(0) + '%)');
+      lines.push('1 グループあたりのユニット数は模式図の目安(' + (U ? GROUP_SIZE[U.brand] : '?') + ')で、実物の構成ではありません');
+    } else if (b.kind === 'mem') {
+      const ch = fp.memCtrl; const per = d.rateGbps * 32 / 8;
+      lines.push('メモリチャネル 1 本 = 32bit・' + d.rateGbps.toFixed(2) + ' Gbps → ' + per.toFixed(1) + ' GB/s(全体 ' + ev.bwGBs.toFixed(0) + ' GB/s の 1/' + ch + ')');
+      if (board) { const GB = root.SDS.model.gpuboard; const bev = GB ? GB.evaluate(board, d, ev) : null; if (bev && bev.ok) lines.push(board.memType + ' ' + board.chipGB + 'GB を ' + (board.clamshell ? '2 チップ(クラムシェル)' : '1 チップ') + ' → このチャネルの容量 ' + board.chipGB * (board.clamshell ? 2 : 1) + 'GB(全体 ' + bev.vramGB + 'GB)'); }
+    } else if (b.kind === 'l2') {
+      lines.push('キャッシュ容量のデータは持っていません(キャッシュ容量はスコアのモデルに入れていません。設計書 2026-11-28)');
+    } else if (b.kind === 'io') {
+      if (board) { const GB = root.SDS.model.gpuboard; const bev = GB ? GB.evaluate(board, d, ev) : null; if (bev && bev.ok) lines.push('PCIe Gen' + bev.pcie.gen + ' x' + bev.pcie.lanes + ' = ' + bev.pcie.gbps.toFixed(1) + ' GB/s(片方向)'); }
+      lines.push('表示・メディア・GigaThread などの内訳は持っていません');
+    }
+    lines.push('模式図での大きさ ' + (b.w).toFixed(2) + ' × ' + (b.h).toFixed(2) + ' mm・ダイの ' + share(areaMm2) + '(概念図なので実物の面積ではありません)');
+    return { id: b.id, kind: b.kind, title, lines };
+  }
+
+  const api = { serializeFile, isGpuFile, parseFile, blockInfo, sanitize, compareRows, floorplan, GROUP_SIZE, UNIT, LIM, FIELDS, designable, busOf, paramsOf, shadersOf, bandwidthOf, create, setParam, unlock, evaluate };
   root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.gpudesign = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
