@@ -131,3 +131,24 @@ test('sanitize: 正しい設計は通り、不正な値・世代・モードは�
   const a = GD.create({ mode: 'reproduce', base: 'nv-rtx4070' }, all).design; const b = GD.setParam(GD.unlock(a).design, 'units', 60).design; b.name = '改良';
   const rows = GD.compareRows([a, b], all); assert.strictEqual(rows.length, 2); assert.strictEqual(rows[0].vsFirst, 0); assert.ok(rows[1].vsFirst > 0.05 && rows[1].powerW > rows[0].powerW && rows[1].areaMm2 > rows[0].areaMm2);
 });
+
+// ---- SoC 内蔵 GPU の面積(写真の枠 × 公表のダイ面積) ----
+test('iGPU の面積: CPU プリセットの写真の枠の GPU ブロック。ダイ面積が未取得のものは null。変更した設計は推定しない', () => {
+  const { D } = require('./helpers'); require('../js/model/floorplan.js'); require('../js/model/design.js'); require('../js/sim/gpuphys.js');
+  globalThis.SDS_DATA.presetIgpu = Object.assign(globalThis.SDS_DATA.presetIgpu || {}, require('../data/igpus.js').presetIgpu);
+  assert.ok(D.presets.length > 100);
+  const m1 = PH.socGpuArea('apple-m1'); assert.ok(m1 && m1.areaMm2 > 15 && m1.areaMm2 < 35 && m1.frac > 0.1 && m1.frac < 0.35, JSON.stringify(m1));
+  const hx = PH.socGpuArea('amd-strix-hx370'); assert.ok(hx && hx.areaMm2 > 30 && hx.areaMm2 < 70);
+  const sh = PH.socGpuArea('amd-strixhalo-395'); assert.ok(sh && sh.areaMm2 > hx.areaMm2 * 1.5, 'Strix Halo の GPU は Strix Point より大きい');
+  assert.strictEqual(PH.socGpuArea('intel-mtl-185h'), null, 'ダイ面積が未取得');
+  assert.strictEqual(PH.socGpuArea('nope'), null);
+  // 全プリセットで、割合は 0〜60% に収まる(写真の枠の取り違えの検知)
+  D.presets.forEach((p) => { const a = PH.socGpuArea(p.id); if (a) assert.ok(a.frac > 0.02 && a.frac < 0.6, p.id + ' ' + a.frac); });
+  // 設計: A 再現は面積が出る。ユニットを変えると出さず警告
+  const all2 = all.concat(globalThis.SDS_DATA.socgpus);
+  const d = GD.create({ mode: 'reproduce', base: 'amd-890m' }, all2).design; const e = GD.evaluate(d, all2);
+  assert.ok(e.area && Math.abs(e.area.areaMm2 - hx.areaMm2) < 1e-6 && e.baseArea.soc, JSON.stringify(e.area));
+  const u = GD.setParam(GD.unlock(d).design, 'units', 20).design; const e2 = GD.evaluate(u, all2);
+  assert.strictEqual(e2.area, null); assert.ok(e2.warnings.some((t) => /ユニット数を変えた設計の面積を推定しません/.test(t))); assert.ok(e2.baseArea);
+  const n = GD.evaluate(GD.create({ mode: 'reproduce', base: 'intel-arc185h' }, all2).design, all2); assert.strictEqual(n.area, null); assert.ok(n.warnings.some((t) => /未取得/.test(t)));
+});

@@ -62,7 +62,28 @@
     return { areaMm2: model(m, d.shaders, d.busBits), basis: 'model', die: null };
   }
 
-  const api = { PA, PB, PER, GROUP, powerK, powerW, rawP, fitArea, dieConfigs, areaMm2 };
+  // ---- SoC 内蔵 GPU の面積(段階 2b) ----
+  // CPU プリセットのダイの写真の枠(js/model/floorplan.js)にある GPU のブロックの面積の合計。枠の寸法は公表のダイ面積に合わせてあるので、GPU の面積 = 枠の中の GPU の割合 × 公表のダイ面積([二次]。写真の枠の目測)。
+  // ダイの面積が未取得のプリセット(Meteor Lake・Arrow Lake-H・Kraken Point など)は割合が出せないので null。GPU 制御・L2 を別ブロックにした枠はその合計(ブロックの種類が gpu のもの)。
+  function socGpuArea(presetId) {
+    const D = root.SDS_DATA || {}; const DM = root.SDS && root.SDS.model && root.SDS.model.design;
+    const pr = (D.presets || []).find((x) => x.id === presetId); if (!pr || !DM) return null;
+    let d; try { d = DM.fromPreset(pr, {}); } catch (e) { return null; }
+    let g = 0; let all = 0; let n = 0;
+    for (const die of d.dies) {
+      if (!die.areaKnown) return null;
+      all += die.widthMm * die.heightMm;
+      die.blocks.forEach((b) => { if (b.kind === 'gpu') { g += b.w * b.h; n++; } });
+    }
+    if (!(g > 0) || !(all > 0)) return null;
+    return { areaMm2: g, dieTotalMm2: all, frac: g / all, blocks: n, presetId, presetName: pr.name };
+  }
+  // iGPU・SoC 内蔵 GPU の行 id → それを内蔵する CPU プリセット(data/igpus.js・socgpus.js の presetIgpu の逆引き。最初の 1 件)
+  function presetOfGpu(gpuId) {
+    const m = (root.SDS_DATA || {}).presetIgpu || {}; const k = Object.keys(m).find((id) => m[id].igpuId === gpuId); return k || null;
+  }
+
+  const api = { socGpuArea, presetOfGpu, PA, PB, PER, GROUP, powerK, powerW, rawP, fitArea, dieConfigs, areaMm2 };
   root.SDS = root.SDS || {}; root.SDS.gpuphys = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

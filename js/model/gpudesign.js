@@ -120,6 +120,15 @@
       if (!area) w.push('この世代はダイ面積のモデルがありません(ダイが 4 種未満で係数を当てられません)。A 再現のダイ面積の公表値だけを出します');
       if (area && area.areaMm2 > 800) w.push('ダイ面積が 800mm² を超えます(露光の 1 ショットの限界は約 858mm² といわれ、これ以上はチップレットが必要)');
     }
+    // iGPU・SoC 内蔵: ベースの GPU を内蔵する CPU プリセットのダイの写真の枠から。変更した設計は推定しない
+    if (PH && d.cls === 'igpu' && bg) {
+      const pid = PH.presetOfGpu(bg.id); const sa = pid ? PH.socGpuArea(pid) : null;
+      if (sa) {
+        baseArea = { areaMm2: sa.areaMm2, die: sa.presetName + ' のダイ', node: 'SoC 内蔵(ダイの ' + Math.round(sa.frac * 100) + '%)', transistorsB: null, soc: true };
+        const same = Math.abs(d.units - paramsOf(bg).units) < 1e-9 && d.perUnit === paramsOf(bg).perUnit;
+        if (same) area = { areaMm2: sa.areaMm2, basis: 'soc-photo', die: sa.presetName }; else w.push('iGPU はユニット数を変えた設計の面積を推定しません(SoC のダイに内蔵され、面積モデルのデータが 1 世代 1 件のため。ベースの GPU 面積だけ表示)');
+      } else w.push('この iGPU を内蔵するダイの面積が未取得(または CPU プリセットがない)ため、GPU の面積を出せません');
+    }
     if (bg && SDD.gpuSkuDie && SDD.gpudies) { const dd = SDD.gpudies.find((x) => x.id === SDD.gpuSkuDie[bg.id]); if (dd) baseArea = { areaMm2: dd.areaMm2, die: dd.id, node: dd.node, transistorsB: dd.transistorsB }; basePower = bg.tgpW || null; }
     return { shaders: sh, bwGBs: bw, tflops: tf, predicted, base, vsBase, warnings: w, uarch: d.uarch, cls: d.cls, powerW, area, basePower, baseArea };
   }
