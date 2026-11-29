@@ -117,7 +117,7 @@
       if (!be.ok) { boardBox.appendChild(h('p', { class: 'warn small', text: be.error })); return; }
       const cl = { ok: '足りる', tight: '余裕なし', ng: '不足', unknown: '—' };
       boardBox.appendChild(h('table', { class: 'small', id: 'gb-out', style: 'border-collapse:collapse;margin-top:4px' },
-        h('tr', null, h('td', { text: 'メモリ' }), h('th', { text: `${be.memType} ${board.chipGB}GB × ${be.chips} チップ = ${be.vramGB} GB` }), h('td', { text: board.vramPublished ? `公表の標準構成と一致(${board.vramSource === 'pub' ? '各社の公式仕様で確認' : '未照合'})` + (board.vramNote ? '・' + board.vramNote : '') : '(公表の標準構成から変更、または公表値なし)' })),
+        h('tr', null, h('td', { text: 'メモリ' }), h('th', { text: `${be.memType} ${board.chipGB}GB × ${be.chips} チップ = ${be.vramGB} GB` }), h('td', { text: board.vramPublished ? `公表の標準構成と一致(${{ pub: '各社の公式仕様で確認', sec: '公式は未確認・複数の第三者サイトが一致', unv: '未照合' }[board.vramSource] || '未照合'})` + (board.vramNote ? '・' + board.vramNote : '') : '(公表の標準構成から変更、または公表値なし)' })),
         h('tr', null, h('td', { text: 'メモリ帯域' }), h('th', { text: fmt(be.bwGBs, 0) + ' GB/s' }), h('td', { text: `容量あたりの性能 ${fmt(be.perfPerGB, 0)} / GB` })),
         h('tr', null, h('td', { text: '電源' }), h('th', { text: `供給 ${be.connectors.capW}W / 必要 ${be.connectors.needW == null ? '—' : Math.round(be.connectors.needW) + 'W'}` }), h('td', { text: cl[be.connectors.level] })),
         h('tr', null, h('td', { text: 'PCIe' }), h('th', { text: `Gen${be.pcie.gen} x${be.pcie.lanes} = ${be.pcie.gbps.toFixed(1)} GB/s` }), h('td', { text: '片方向' }))));

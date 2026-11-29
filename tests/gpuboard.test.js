@@ -10,15 +10,15 @@ const SD = globalThis.SDS_DATA; const all = SD.gpus.concat(SD.igpus, SD.socgpus)
 
 test('VRAM データ: 全 dGPU を覆い、容量 ÷ チャネル数(バス幅 ÷ 32)が 1 チップの容量(クラムシェル含む)で割り切れる。種別は NVIDIA 公式の記載どおり', () => {
   SD.gpus.forEach((g) => {
-    const v = SD.gpuVram[g.id]; assert.ok(v, g.id); assert.ok(['pub', 'unv'].includes(v.s));
+    const v = SD.gpuVram[g.id]; assert.ok(v, g.id); assert.ok(['pub', 'sec', 'unv'].includes(v.s));
     const r = GB.resolveMemory(v.gb, g.busBits / 32); assert.ok(r, g.id + ' ' + v.gb + 'GB @' + g.busBits);
     assert.ok(GB.MEM[v.type].chipGB.includes(r.chipGB), g.id + ' ' + v.type + ' ' + r.chipGB + 'GB');
     // 種別の転送速度の範囲(Gbps = 帯域 × 8 ÷ バス幅)
     const rate = g.bwGBs * 8 / g.busBits; assert.ok(rate >= GB.MEM[v.type].rate[0] - 1e-9 && rate <= GB.MEM[v.type].rate[1] + 1e-9, g.id + ' ' + rate + ' ' + v.type);
   });
   assert.strictEqual(SD.gpuVram['nv-rtx4090'].gb, 24); assert.strictEqual(SD.gpuVram['nv-rtx5090'].type, 'GDDR7'); assert.strictEqual(SD.gpuVram['nv-rtx5050'].type, 'GDDR6'); assert.strictEqual(SD.gpuVram['nv-rtx3070'].type, 'GDDR6');
-  // 未照合の件数を数えておく(増減が分かるように)
-  assert.strictEqual(Object.values(SD.gpuVram).filter((v) => v.s === 'unv').length, 11);
+  // 出所の件数(増減が分かるように)。未照合は 0
+  const cnt = (k) => Object.values(SD.gpuVram).filter((v) => v.s === k).length; assert.strictEqual(cnt('unv'), 0); assert.strictEqual(cnt('sec'), 9); assert.strictEqual(cnt('pub'), 43);
 });
 
 test('メモリの割り切り: 通常・クラムシェル・割り切れない', () => {
