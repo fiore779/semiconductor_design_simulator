@@ -102,7 +102,7 @@
     const clear = (k) => h('button', { type: 'button', class: 'btn', id: 'gpu-clr-' + k, onclick: () => { slots[k] = null; cur.textContent = curText(); } }, k === 'igpu' ? 'iGPU の選択を解除' : 'dGPU の選択を解除');
     const pick = h('button', { type: 'button', class: 'btn primary', id: 'gpu-pick', onclick: () => { const o = read(); const g0 = base(); const same = !GP.hasSpec(g0) || o.shaders === g0.shaders && o.boostMHz === g0.boostMHz && o.bwGBs === g0.bwGBs; slots[g0.kind === 'igpu' ? 'igpu' : 'dgpu'] = { id: g0.id, over: same ? null : o }; cur.textContent = curText(); } }, 'この GPU を選ぶ');
     DG.open('GPU プリセット', h('div', { class: 'gpu-dialog', style: 'padding:10px 14px;overflow:auto' },
-      h('p', { class: 'note', text: 'Geekbench 7 GPU(OpenCL)のスコアを、シェーダー数・クロック・メモリ帯域から推定します。公開値はチャートの平均([公表])、仕様は Wikipedia([二次]。公式との照合は未了)。SKU 別の特別な係数はありません。' }),
+      h('p', { class: 'note', text: 'Geekbench 7 GPU(OpenCL)のスコアを、シェーダー数・クロック・メモリ帯域から推定します。公開値はチャートの平均([公表])、仕様は Wikipedia([二次])で、NVIDIA・AMD の dGPU と Arc B580 は公式ページと照合済み(一致)、Arc A580・A750・A770・B570 と iGPU・SoC 内蔵 GPU は未照合です。SKU 別の特別な係数はありません。' }),
       h('p', { class: 'small', text: `±10% 以内: dGPU ${within('dgpu')}・iGPU/SoC ${within('igpu')}(係数は同じデータで当てた学習内の値。iGPU は同じ世代の iGPU の中央値で校正し、1 件だけの世代は検証できません)。` }),
       h('h3', { text: 'GPU を選ぶ・仕様を変えて推定' }), h('div', { class: 'gpurow' }, h('label', null, 'GPU ', sel), ' ', sh.wrap, mh.wrap, bw.wrap, pick), out, cur, h('div', null, clear('dgpu'), ' ', clear('igpu')),
       h('p', { class: 'small', text: 'iGPU のメモリ帯域は CPU と共有です。ここでは理論値で、GPU が実際に使える分は小さくなります(その差は iGPU の u に含まれます)。' }),

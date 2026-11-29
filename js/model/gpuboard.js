@@ -42,8 +42,10 @@
     let type = base ? base.type : (design.rateGbps >= 24 ? 'GDDR7' : design.rateGbps >= 19 ? 'GDDR6X' : 'GDDR6');
     if (!MEM[type]) type = 'GDDR6';
     const m = base ? resolveMemory(base.gb, ch) : null;
-    return { memType: type, chipGB: m ? m.chipGB : MEM[type].chipGB[MEM[type].chipGB.length - 1], clamshell: m ? m.clamshell : false, pcieGen: PCIE_DEFAULT_GEN[design.uarch] || 4, pcieLanes: 16,
-      conn: defaultConnectors(ev && ev.powerW ? ev.powerW : 0), vramPublished: !!base, vramSource: base ? base.s : null, vramNote: base && base.note ? base.note : null };
+    const off = design.baseId && data && data.gpuOfficial ? data.gpuOfficial[design.baseId] : null; const connOff = !!(off && off.conn);
+    const pcie = off && off.pcie ? off.pcie : null;
+    return { memType: type, chipGB: m ? m.chipGB : MEM[type].chipGB[MEM[type].chipGB.length - 1], clamshell: m ? m.clamshell : false, pcieGen: pcie ? pcie.gen : PCIE_DEFAULT_GEN[design.uarch] || 4, pcieLanes: pcie ? pcie.lanes : 16,
+      conn: connOff ? Object.assign({}, off.conn) : defaultConnectors(ev && ev.powerW ? ev.powerW : 0), connOfficial: connOff, pcieOfficial: !!pcie, vramPublished: !!base, vramSource: base ? base.s : null, vramNote: base && base.note ? base.note : null };
   }
   // 評価。b = ボード、design = GPU 設計、ev = gpudesign.evaluate の結果
   function evaluate(b, design, ev) {
@@ -78,7 +80,7 @@
   function sanitize(o) {
     if (!o || typeof o !== 'object') return fail('ボードではありません');
     if (!MEM[o.memType]) return fail('メモリ種別が不正です');
-    const n = { memType: o.memType, chipGB: +o.chipGB, clamshell: !!o.clamshell, pcieGen: +o.pcieGen, pcieLanes: +o.pcieLanes, conn: { pin6: 0, pin8: 0, v12: 0 }, vramPublished: false, vramSource: null, vramNote: null };
+    const n = { memType: o.memType, chipGB: +o.chipGB, clamshell: !!o.clamshell, pcieGen: +o.pcieGen, pcieLanes: +o.pcieLanes, conn: { pin6: 0, pin8: 0, v12: 0 }, vramPublished: false, vramSource: null, vramNote: null, connOfficial: false, pcieOfficial: false };
     if (![1, 2, 3].includes(n.chipGB)) return fail('チップ容量が不正です');
     if (!PCIE_GBPS[n.pcieGen] || !LANES.includes(n.pcieLanes)) return fail('PCIe が不正です');
     for (const k of Object.keys(CONN_W)) { const v = o.conn && +o.conn[k]; if (v == null || !Number.isInteger(v) || v < 0 || v > 4) return fail('コネクタ数が不正です'); n.conn[k] = v; }

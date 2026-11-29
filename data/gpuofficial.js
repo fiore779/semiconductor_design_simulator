@@ -1,0 +1,23 @@
+// 各社の公式ページとの照合結果と、公式にしかないデータ(設計書 2026-11-29。「仕様の公式ページとの照合」)。SKU は data/gpus.js の id。
+// 照合(2026-11-29 取得): NVIDIA = GeForce 比較ページ(nvidia.com/en-us/geforce/graphics-cards/compare/。RTX 30・40・50 の 25 SKU)。AMD = 各製品ページ(amd.com/en/products/graphics/desktops/radeon/。Radeon RX 6000・7000・9000 の 22 SKU。
+//   Stream Processors・Boost Frequency・Max Memory Size・Memory Interface・Memory Speed・Typical Board Power)。Intel = Arc B580 の製品仕様ページ(Xe コア 20・グラフィックスクロック 2670MHz・12GB GDDR6 192bit 456GB/s・TBP 190W・PCIe 4.0 x8)。
+//   一致の基準: シェーダー数・バス幅・帯域〔転送速度 × バス幅〕は完全一致、ブーストクロックは NVIDIA が 0.01GHz 刻みなので 5MHz 以内、TGP/TBP は完全一致。
+//   結果: 一致しなかったのは RX 6500 XT の TBP(Wikipedia 107W → 公式 113W)と RX 9060 XT の TBP(150W → 16GB 版の公式 160W)の 2 件で、data/gpus.js を公式の値に直した。RTX 4060 Ti の TGP は公式が「165 または 160」(16GB 版と 8GB 版)で、行は 160 のまま。
+//   未照合: Intel Arc A580・A750・A770・B570(公式ページの URL を特定できなかった。Wikipedia のまま。[二次])。NVIDIA・AMD の Wikipedia 由来の値は、照合の範囲では公式と一致している。
+// 公式にしかないデータ: tmaxC = NVIDIA の「Maximum GPU Temperature」(GPU の最大温度。サーマルスロットリングの目安。[公表])、conn = NVIDIA の「Required Power Connectors」の 8 ピンの本数(12V-2x6 の代替案は別記)、
+//   pcie = Intel の仕様ページ(B580 は PCIe 4.0 x8)。
+(function (root) {
+  'use strict';
+  const nv = (tmaxC, pin8) => ({ src: 'nvidia', tmaxC, conn: { pin6: 0, pin8, v12: 0 } });
+  const official = {
+    'nv-rtx3050': nv(93, 1), 'nv-rtx3060': nv(93, 1), 'nv-rtx3060ti': nv(93, 1), 'nv-rtx3070': nv(93, 1), 'nv-rtx3070ti': nv(93, 2), 'nv-rtx3080': nv(93, 2), 'nv-rtx3080ti': nv(93, 2), 'nv-rtx3090': nv(93, 2), 'nv-rtx3090ti': nv(92, 3),
+    'nv-rtx4060': nv(90, 1), 'nv-rtx4060ti': nv(90, 1), 'nv-rtx4070': nv(90, 2), 'nv-rtx4070s': nv(90, 2), 'nv-rtx4070ti': nv(90, 2), 'nv-rtx4070tis': nv(90, 2), 'nv-rtx4080': nv(90, 3), 'nv-rtx4080s': nv(90, 3), 'nv-rtx4090': nv(90, 3),
+    'nv-rtx5050': nv(87, 1), 'nv-rtx5060': nv(89, 1), 'nv-rtx5060ti': nv(87, 1), 'nv-rtx5070': nv(85, 2), 'nv-rtx5070ti': nv(88, 2), 'nv-rtx5080': nv(88, 3), 'nv-rtx5090': nv(90, 4),
+    'intel-arc-b580': { src: 'intel', pcie: { gen: 4, lanes: 8 } },
+  };
+  // 公式と照合できた SKU(値が一致したもの)。Intel の A 系・B570 は未照合
+  const verified = Object.keys(official).filter((k) => official[k].src !== 'intel').concat(['intel-arc-b580'])
+    .concat(['amd-rx6500xt', 'amd-rx6600', 'amd-rx6600xt', 'amd-rx6650xt', 'amd-rx6700xt', 'amd-rx6750xt', 'amd-rx6800', 'amd-rx6800xt', 'amd-rx6900xt', 'amd-rx6950xt', 'amd-rx7600', 'amd-rx7600xt', 'amd-rx7700xt', 'amd-rx7800xt', 'amd-rx7900gre', 'amd-rx7900xt', 'amd-rx7900xtx', 'amd-rx9060', 'amd-rx9060xt', 'amd-rx9070gre', 'amd-rx9070', 'amd-rx9070xt']);
+  if (typeof window !== 'undefined') { window.SDS_DATA = window.SDS_DATA || {}; window.SDS_DATA.gpuOfficial = official; window.SDS_DATA.gpuVerified = verified; }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { official, verified };
+})(typeof window !== 'undefined' ? window : globalThis);

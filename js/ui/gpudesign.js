@@ -60,7 +60,7 @@
       history: () => hist.map((s, i) => ({ label: s.label, current: i === hi })),
       onChange(cb) { listeners.push(cb); },
       // 設計を読み込む(ファイル・保存した設計)。board が無い dGPU には既定のボードを付ける
-      load(d, b, label) { design = clone(d); board = b ? clone(b) : null; if (!board && design.cls !== 'igpu') board = GB.defaultBoard(design, GD.evaluate(design, all), D); if (design.cls === 'igpu') board = null; modeSel.value = design.mode; selected = null; msg.textContent = ''; commit(label || '開く'); },
+      load(d, b, label) { design = clone(d); board = b ? clone(b) : null; if (!board && design.cls !== 'igpu') board = GB.defaultBoard(design, GD.evaluate(design, all), D); if (design.cls === 'igpu') board = null; modeSel.value = design.mode; selected = null; msg.textContent = ''; tjI.dataset.src = ''; commit(label || '開く'); },
       serialize: () => (design ? GD.serializeFile(design, board) : null),
       evaluate: () => (design ? GD.evaluate(design, all) : null),
       board: () => board && clone(board),
@@ -72,8 +72,9 @@
     const FLD = [['units', 'ユニット数', 1], ['perUnit', 'ユニットあたりシェーダー', 1], ['boostMHz', 'クロック MHz', 10], ['busBits', 'バス幅 bit', 32], ['rateGbps', '転送速度 Gbps/ピン', 0.1]];
     const derived = h('p', { id: 'gd-derived', class: 'small' });
     const ambI = h('input', { type: 'number', id: 'gd-amb', value: '25', step: '1', style: 'width:5em', 'aria-label': '周囲温度' }); const tjI = h('input', { type: 'number', id: 'gd-tj', value: '100', step: '1', style: 'width:5em', 'aria-label': 'Tj 上限' });
-    [ambI, tjI].forEach((i) => i.addEventListener('change', () => render()));
-    const thermalIn = h('div', { class: 'small' }, h('label', null, '周囲温度 ℃ ', ambI), ' ', h('label', null, 'Tj 上限 ℃ ', tjI), '(既定は冷却データの仮置き)');
+    const tjNote = h('span', { text: '(既定は冷却データの仮置き)' });
+    tjI.addEventListener('change', () => { tjI.dataset.src = 'user'; render(); }); ambI.addEventListener('change', () => render());
+    const thermalIn = h('div', { class: 'small' }, h('label', null, '周囲温度 ℃ ', ambI), ' ', h('label', null, 'Tj 上限 ℃ ', tjI), tjNote);
     const nameI = h('input', { type: 'text', id: 'gd-name', style: 'width:18em', 'aria-label': '設計の名前' });
     const nameRow = h('div', null, h('label', null, '名前 ', nameI));
     FLD.forEach(([k, label, step]) => { const i = h('input', { type: 'number', id: 'gd-' + k, step: String(step), style: 'width:7em' }); inputs[k] = i; i.addEventListener('change', () => { const r = GD.setParam(design, k, i.value); if (r.ok) { design = r.design; msg.textContent = ''; commit(label + ' を ' + i.value + ' に'); } else { msg.textContent = r.error; render(); } }); params.appendChild(h('label', { style: 'margin-right:12px;display:inline-block' }, label + ' ', i)); });
@@ -89,7 +90,7 @@
     const saveB = h('button', { type: 'button', class: 'btn', id: 'gd-save', onclick: () => { if (!design) { msg.textContent = '設計がありません'; return; } const a = loadSaved().slice(); const nm = design.name; const i = a.findIndex((x) => x.design && x.design.name === nm); const c = { design: clone(design), board: board ? clone(board) : null }; if (i >= 0) a[i] = c; else a.push(c); storeSaved(a); msg.textContent = '「' + nm + '」を保存しました(同名は上書き。ブラウザ内)'; renderSaved(); } }, '設計をブラウザに保存');
     const createB = h('button', { type: 'button', class: 'btn primary', id: 'gd-create', onclick: () => {
       const m = modeSel.value; const r = GD.create({ mode: m, base: selBase.value, a: selA.value, b: selB.value, uarch: selU.value, cls: selC.value }, all); if (!r.ok) { msg.textContent = r.error; return; }
-      design = r.design; board = design.cls === 'igpu' ? null : GB.defaultBoard(design, GD.evaluate(design, all), D); msg.textContent = ''; selected = null; commit('設計を作る(' + design.name + ')');
+      design = r.design; board = design.cls === 'igpu' ? null : GB.defaultBoard(design, GD.evaluate(design, all), D); msg.textContent = ''; selected = null; tjI.dataset.src = ''; commit('設計を作る(' + design.name + ')');
     } }, '設計を作る');
     const createBar = h('div', null, h('label', null, 'モード ', modeSel), ' ', rBase, rA, rB, rU, rC, createB);
     const actions = h('div', null, unlockB, ' ', useB, ' ', saveB);
@@ -122,7 +123,8 @@
         h('tr', null, h('td', { text: '電源' }), h('th', { text: `供給 ${be.connectors.capW}W / 必要 ${be.connectors.needW == null ? '—' : Math.round(be.connectors.needW) + 'W'}` }), h('td', { text: cl[be.connectors.level] })),
         h('tr', null, h('td', { text: 'PCIe' }), h('th', { text: `Gen${be.pcie.gen} x${be.pcie.lanes} = ${be.pcie.gbps.toFixed(1)} GB/s` }), h('td', { text: '片方向' }))));
       if (be.warnings.length) boardBox.appendChild(h('ul', { class: 'warn small' }, be.warnings.map((t) => h('li', { text: t }))));
-      boardBox.appendChild(h('p', { class: 'small', text: '冷却器・電源回路(VRM)・基板の層数・コストはデータがなく未実装です。電源の既定は供給能力に足りる最小の組み合わせで、実製品のコネクタではありません。' }));
+      boardBox.appendChild(h('p', { class: 'small', text: (board.connOfficial ? '補助電源の既定は NVIDIA の公式の「Required Power Connectors」(8 ピンの本数)です。' : '補助電源の既定は供給能力に足りる最小の組み合わせで、実製品のコネクタではありません。') + (board.pcieOfficial ? ' PCIe は Intel の仕様ページの値です。' : '') }));
+      boardBox.appendChild(h('p', { class: 'small', text: '冷却器・電源回路(VRM)・基板の層数・コストはデータがなく未実装です。' }));
     }
 
     // ---- 評価・ダイ・詳細 ----
@@ -158,6 +160,9 @@
         h('tr', null, h('td', { text: '電力(TGP)の推定' }), h('th', { text: ev.powerW == null ? '—' : fmt(ev.powerW) + ' W' }), h('td', { text: ev.basePower ? fmt(ev.basePower) + ' W' : '—' })),
         h('tr', null, h('td', { text: 'ダイ面積の推定' }), h('th', { text: fa(ev.area) }), h('td', { text: ev.baseArea ? fmt(ev.baseArea.areaMm2, 1) + ' mm²(' + ev.baseArea.die + '・' + ev.baseArea.node + (ev.baseArea.transistorsB ? '・' + ev.baseArea.transistorsB + ' 十億トランジスタ' : '') + ')' : '—' })),
         h('tr', null, h('td', { text: '性能 / 電力(OpenCL ÷ W)' }), h('td', { text: ev.predicted != null && ev.powerW ? fmt(ev.predicted / ev.powerW, 0) : '—' }), h('td', { text: ev.base && ev.basePower && ev.base.pred ? fmt(ev.base.pred / ev.basePower, 0) : '—' }))));
+      const offB = design.baseId && D.gpuOfficial ? D.gpuOfficial[design.baseId] : null; const tmaxOff = offB && offB.tmaxC ? offB.tmaxC : null;
+      if (tmaxOff && tjI.dataset.src !== 'user' && +tjI.value !== tmaxOff) tjI.value = String(tmaxOff);
+      tjNote.textContent = tmaxOff ? '(' + tmaxOff + '℃ は NVIDIA の公表の最大 GPU 温度)' : '(既定は冷却データの仮置き)';
       const PHY = root.SDS.gpuphys; const am0 = ev.area ? ev.area.areaMm2 : ev.baseArea && !ev.baseArea.soc ? ev.baseArea.areaMm2 : null;
       const th = PHY && ev.powerW && am0 ? PHY.thermalNeed({ powerW: ev.powerW, areaMm2: am0, tAmbC: +ambI.value, tjMaxC: +tjI.value }) : null;
       const fr = PHY ? PHY.fluxRange(all, D.gpudies, D.gpuSkuDie, design.uarch) : null;

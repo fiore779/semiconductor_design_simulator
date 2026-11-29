@@ -1,6 +1,8 @@
 // dGPU のデータ(設計書の対象拡張。2026-11-20 ユーザー決定。docs/research/gpu-eval-design-2026-11-20.md・gpu-eval-design-2026-11-25.md)。**デスクトップ向け 52 SKU**: NVIDIA RTX 30 / 40 / 50、AMD RX 6000 / 7000 / 9000、Intel Arc Alchemist / Battlemage。
 // 仕様(シェーダー数・ブーストクロック・メモリ帯域・バス幅・TGP)は Wikipedia の各シリーズのページ(2026-11-25 取得。[二次])。**各社の公式仕様ページとの照合は未了**。AMD のシェーダー数は SP(RDNA 3 の 2 発行は数えない)、Intel は Xe コア × 128(B570 は 144 ベクトルエンジン × 16)。
 // openclScore: Geekbench 7 の OpenCL チャート(browser.geekbench.com/opencl-benchmarks。2026-11-20 取得。RTX 4060 = 100,000 基準。Primate Labs の集計平均 = [公表])。同名の行が 2 つある SKU は平均(note に書く)。
+// 【2026-11-29 公式との照合】NVIDIA 25 SKU(GeForce 比較ページ)・AMD 22 SKU(各製品ページ)・Intel Arc B580(製品仕様ページ)を公式と照合し、シェーダー数・バス幅・帯域・ブーストクロック(NVIDIA は 5MHz 以内)・TGP が一致した。
+//   不一致の 2 件は公式の値に直した(RX 6500 XT の TBP 107 → 113W・RX 9060 XT の TBP 150 → 160W〔16GB 版〕)。Intel Arc A580・A750・A770・B570 は未照合。詳細は data/gpuofficial.js。
 // 除外: OEM・中国向け・ノート向け・ワークステーション・Linux 系の行(Mesa・ROCm の 'Compute Engine'・NVK)。
 (function (root) {
   'use strict';
@@ -31,7 +33,7 @@
     g('nv-rtx5070ti', 'GeForce RTX 5070 Ti', 'Blackwell', 8960, 2450, 896, 256, 300, 239771),
     g('nv-rtx5080', 'GeForce RTX 5080', 'Blackwell', 10752, 2620, 960, 256, 360, 265647),
     g('nv-rtx5090', 'GeForce RTX 5090', 'Blackwell', 21760, 2410, 1792, 512, 575, 374554),
-    g('amd-rx6500xt', 'Radeon RX 6500 XT', 'RDNA 2', 1024, 2815, 144, 64, 107, 45519),
+    g('amd-rx6500xt', 'Radeon RX 6500 XT', 'RDNA 2', 1024, 2815, 144, 64, 113, 45519),
     g('amd-rx6600', 'Radeon RX 6600', 'RDNA 2', 1792, 2491, 224, 128, 132, 72503),
     g('amd-rx6600xt', 'Radeon RX 6600 XT', 'RDNA 2', 2048, 2589, 256, 128, 160, 80440),
     g('amd-rx6650xt', 'Radeon RX 6650 XT', 'RDNA 2', 2048, 2635, 280, 128, 180, 89158),
@@ -49,7 +51,7 @@
     g('amd-rx7900xt', 'Radeon RX 7900 XT', 'RDNA 3', 5376, 2400, 800, 320, 315, 186222, 'チャートの 2 行(188,298 / 184,146)の平均'),
     g('amd-rx7900xtx', 'Radeon RX 7900 XTX', 'RDNA 3', 6144, 2500, 960, 384, 355, 215111),
     g('amd-rx9060', 'Radeon RX 9060', 'RDNA 4', 1792, 2990, 288, 128, 132, 74765),
-    g('amd-rx9060xt', 'Radeon RX 9060 XT', 'RDNA 4', 2048, 3130, 320, 128, 150, 88322, '8GB 150W / 16GB 160W。チャートの行の容量は不明'),
+    g('amd-rx9060xt', 'Radeon RX 9060 XT', 'RDNA 4', 2048, 3130, 320, 128, 160, 88322, '8GB 150W / 16GB 160W。チャートの行の容量は不明'),
     g('amd-rx9070gre', 'Radeon RX 9070 GRE', 'RDNA 4', 3072, 2790, 432, 192, 220, 116419),
     g('amd-rx9070', 'Radeon RX 9070', 'RDNA 4', 3584, 2520, 640, 256, 220, 137112),
     g('amd-rx9070xt', 'Radeon RX 9070 XT', 'RDNA 4', 4096, 2970, 640, 256, 304, 168710),
