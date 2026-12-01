@@ -103,7 +103,25 @@
   // 冷却のプリセット(data/cooling.js)のうち、R が必要以下のもの(仮置きの値であることは呼び出し側が表示する)
   function coolingsWithin(cooling, rMaxKW) { return (cooling || []).filter((c) => typeof c.rK_W === 'number' && c.rK_W <= rMaxKW); }
 
-  const api = { thermalNeed, fluxRange, coolingsWithin, socGpuArea, presetOfGpu, PA, PB, PER, GROUP, powerK, powerW, rawP, fitArea, dieConfigs, areaMm2 };
+  // ---- カードの大きさの目安(段階 5) ----
+  // 冷却器の熱抵抗のデータがないので、NVIDIA の公式のリファレンスカード(FE。data/gpuofficial.js の gpuCardFE)の「電力 ÷ カード体積」の範囲を実績の目安として使う。
+  //   体積 = 長さ × 幅 × スロット数 × 20.32mm(PCI のスロット厚)。FE 16 枚で 0.13〜0.34 W/cm³(RTX 5090 は 2 スロットで 0.34、RTX 4080 は 3 スロットで 0.13)。
+  //   範囲の中は「過去の公式リファレンスの実績」で、その電力・体積で温度が収まることの保証ではない(冷却器の方式で大きく違う)。AIB のカードは大きいものが多い。
+  const SLOT_MM = 20.32;
+  const cardVolumeCm3 = (c) => c[0] * c[1] * c[2] * SLOT_MM / 1000;
+  function cardDensityRange(all, fe) {
+    const v = []; (all || []).forEach((g) => { const c = fe && fe[g.id]; if (c && g.tgpW > 0) v.push({ id: g.id, wPerCm3: g.tgpW / cardVolumeCm3(c) }); });
+    if (!v.length) return null; const a = v.map((x) => x.wPerCm3);
+    return { min: Math.min(...a), max: Math.max(...a), n: v.length, minId: v.find((x) => x.wPerCm3 === Math.min(...a)).id, maxId: v.find((x) => x.wPerCm3 === Math.max(...a)).id };
+  }
+  // 電力 powerW のカードの体積の範囲(cm³)と、304 × 137mm(FE の大型の外形)に換算したスロット数の範囲
+  function cardNeed(powerW, range) {
+    if (!(powerW > 0) || !range) return null;
+    const vMin = powerW / range.max; const vMax = powerW / range.min; const perSlot = 304 * 137 * SLOT_MM / 1000;
+    return { volMinCm3: vMin, volMaxCm3: vMax, slotsMin: vMin / perSlot, slotsMax: vMax / perSlot, perSlotCm3: perSlot };
+  }
+
+  const api = { SLOT_MM, cardVolumeCm3, cardDensityRange, cardNeed, thermalNeed, fluxRange, coolingsWithin, socGpuArea, presetOfGpu, PA, PB, PER, GROUP, powerK, powerW, rawP, fitArea, dieConfigs, areaMm2 };
   root.SDS = root.SDS || {}; root.SDS.gpuphys = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

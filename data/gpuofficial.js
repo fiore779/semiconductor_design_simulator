@@ -18,6 +18,13 @@
   // 公式と照合できた SKU(値が一致したもの)。Intel の A 系・B570 は未照合
   const verified = Object.keys(official).filter((k) => official[k].src !== 'intel').concat(['intel-arc-b580'])
     .concat(['amd-rx6500xt', 'amd-rx6600', 'amd-rx6600xt', 'amd-rx6650xt', 'amd-rx6700xt', 'amd-rx6750xt', 'amd-rx6800', 'amd-rx6800xt', 'amd-rx6900xt', 'amd-rx6950xt', 'amd-rx7600', 'amd-rx7600xt', 'amd-rx7700xt', 'amd-rx7800xt', 'amd-rx7900gre', 'amd-rx7900xt', 'amd-rx7900xtx', 'amd-rx9060', 'amd-rx9060xt', 'amd-rx9070gre', 'amd-rx9070', 'amd-rx9070xt']);
-  if (typeof window !== 'undefined') { window.SDS_DATA = window.SDS_DATA || {}; window.SDS_DATA.gpuOfficial = official; window.SDS_DATA.gpuVerified = verified; }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { official, verified };
+  // NVIDIA の公式のカード寸法(Founders Edition / リファレンス。GeForce 比較ページの「Card Dimensions」。2026-12-01 取得。[公表])。長さ・幅(mm)・スロット数。AIB(ボードパートナー)製は「メーカーによって異なる」ので入れない。
+  //   RTX 5070 Ti・5060 Ti・5060・5050・4070 Ti SUPER・4070 Ti・4060 と RTX 3060・3050 は FE の寸法の記載がない。スロット 1 つの厚さは 20.32mm(PCI の規格)。
+  const card = {
+    'nv-rtx5090': [304, 137, 2], 'nv-rtx5080': [304, 137, 2], 'nv-rtx5070': [242, 112, 2],
+    'nv-rtx4090': [304, 137, 3], 'nv-rtx4080s': [304, 137, 3], 'nv-rtx4080': [304, 137, 3], 'nv-rtx4070s': [244, 112, 2], 'nv-rtx4070': [244, 112, 2], 'nv-rtx4060ti': [244, 112, 2],
+    'nv-rtx3090ti': [313, 138, 3], 'nv-rtx3090': [313, 138, 3], 'nv-rtx3080ti': [285, 112, 2], 'nv-rtx3080': [285, 112, 2], 'nv-rtx3070ti': [267, 112, 2], 'nv-rtx3070': [242, 112, 2], 'nv-rtx3060ti': [242, 112, 2],
+  };
+  if (typeof window !== 'undefined') { window.SDS_DATA = window.SDS_DATA || {}; window.SDS_DATA.gpuOfficial = official; window.SDS_DATA.gpuVerified = verified; window.SDS_DATA.gpuCardFE = card; }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { official, verified, card };
 })(typeof window !== 'undefined' ? window : globalThis);

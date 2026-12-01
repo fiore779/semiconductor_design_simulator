@@ -85,3 +85,16 @@ test('公式との照合データ: 全 id が実在し、NVIDIA の公式コネ�
   const d2 = GD.create({ mode: 'reproduce', base: 'intel-arc-b580' }, all).design; const b2 = GB.defaultBoard(d2, GD.evaluate(d2, all), SD); assert.strictEqual(b2.pcieLanes, 8); assert.ok(b2.pcieOfficial && !b2.connOfficial);
   const d3 = GD.create({ mode: 'reproduce', base: 'amd-rx7800xt' }, all).design; assert.ok(!GB.defaultBoard(d3, GD.evaluate(d3, all), SD).connOfficial);
 });
+
+test('カードの大きさの目安: 公式の FE 寸法 16 枚の電力 ÷ 体積の範囲。範囲内の電力ならスロット数の範囲が出る', () => {
+  const PH2 = globalThis.SDS.gpuphys; const fe = SD.gpuCardFE;
+  Object.keys(fe).forEach((k) => { assert.ok(SD.gpus.some((g) => g.id === k), k); assert.ok(fe[k][0] >= 240 && fe[k][0] <= 320 && fe[k][1] >= 110 && fe[k][1] <= 140 && [2, 3].includes(fe[k][2]), k); });
+  assert.strictEqual(Object.keys(fe).length, 16);
+  const r = PH2.cardDensityRange(SD.gpus, fe); assert.strictEqual(r.n, 16); assert.ok(r.min > 0.12 && r.min < 0.14 && r.max > 0.33 && r.max < 0.35, JSON.stringify(r)); assert.strictEqual(r.maxId, 'nv-rtx5090');
+  // 体積の例: 4090 FE = 304 × 137 × 3 スロット × 20.32mm ≒ 2,539 cm³
+  assert.ok(Math.abs(PH2.cardVolumeCm3(fe['nv-rtx4090']) - 304 * 137 * 3 * 20.32 / 1000) < 1e-9);
+  const n = PH2.cardNeed(300, r); assert.ok(n.volMinCm3 < n.volMaxCm3 && Math.abs(n.volMinCm3 - 300 / r.max) < 1e-9 && n.slotsMin < n.slotsMax);
+  // FE の実績は、自分の電力で範囲に入る(範囲の定義どおり)
+  SD.gpus.filter((g) => fe[g.id]).forEach((g) => { const nn = PH2.cardNeed(g.tgpW, r); const v = PH2.cardVolumeCm3(fe[g.id]); assert.ok(v >= nn.volMinCm3 - 1e-9 && v <= nn.volMaxCm3 + 1e-9, g.id); });
+  assert.strictEqual(PH2.cardNeed(0, r), null); assert.strictEqual(PH2.cardNeed(200, null), null); assert.strictEqual(PH2.cardDensityRange(SD.gpus, {}), null);
+});

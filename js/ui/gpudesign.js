@@ -171,6 +171,9 @@
         h('p', { class: 'small', id: 'gd-thermal', text: `電力密度 ${th.fluxWmm2.toFixed(2)} W/mm²${fr ? `(同じ世代の dGPU の公表値は ${fr.min.toFixed(2)}〜${fr.max.toFixed(2)})` : ''}。周囲 ${th.tAmbC}℃・Tj 上限 ${th.tjMaxC}℃ に収めるには、冷却器の熱抵抗が ${th.feasible ? th.rMaxKW.toFixed(3) + ' K/W 以下' : '(0 以下: 電力に対して余裕がなく、成立しない)'}が必要です(ダイの熱抵抗 ${th.rDieKW.toFixed(4)} K/W を含む)。` }),
         th.feasible ? h('p', { class: 'small', text: '冷却のプリセット(CPU 向け・ほぼ根拠なしの仮置き)で足りるもの: ' + (PHY.coolingsWithin(D.cooling, th.rMaxKW).map((c) => c.name + '(' + c.rK_W + ')').join('、') || 'なし') + '。GPU カードの冷却器の熱抵抗のデータはなく、Tj は出しません。' }) : null)
         : h('p', { class: 'small', text: '電力とダイ面積がそろわないので、熱の評価はできません(iGPU・面積モデルのない世代の改良など)。' }));
+      // カードの大きさの目安(NVIDIA の公式のリファレンスカードの実績の範囲)
+      const cr = PHY && D.gpuCardFE ? PHY.cardDensityRange(all, D.gpuCardFE) : null; const cn = cr && ev.powerW ? PHY.cardNeed(ev.powerW, cr) : null; const feB = design.baseId && D.gpuCardFE ? D.gpuCardFE[design.baseId] : null;
+      if (cn) out.appendChild(h('p', { class: 'small', id: 'gd-card-size', text: `カードの大きさの目安: 電力 ${fmt(ev.powerW)}W は、NVIDIA の公式のリファレンスカード(FE ${cr.n} 枚)の実績 ${cr.min.toFixed(2)}〜${cr.max.toFixed(2)} W/cm³ だと体積 ${fmt(cn.volMinCm3)}〜${fmt(cn.volMaxCm3)} cm³(304 × 137mm のカードなら ${cn.slotsMin.toFixed(1)}〜${cn.slotsMax.toFixed(1)} スロット)。${feB ? 'ベースの FE: ' + feB[0] + ' × ' + feB[1] + 'mm・' + feB[2] + ' スロット(' + fmt(PHY.cardVolumeCm3(feB)) + ' cm³)。' : ''}冷却器の方式で大きく違い、温度が収まる保証ではありません。` }));
       if (ev.warnings.length) out.appendChild(h('ul', { class: 'warn small' }, ev.warnings.map((t) => h('li', { text: t }))));
       const am = ev.area ? ev.area.areaMm2 : ev.baseArea ? ev.baseArea.areaMm2 : null; const fpn = GD.floorplan(design, am);
       dieBox.appendChild(h('h4', { text: 'ダイの模式図' + (am ? `(約 ${fmt(fpn.widthMm, 1)} × ${fmt(fpn.heightMm, 1)} mm・${fmt(am, 0)} mm²)` : '(寸法は仮)') }));
