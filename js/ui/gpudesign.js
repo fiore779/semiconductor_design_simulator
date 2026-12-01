@@ -42,7 +42,9 @@
     const uarchs = Object.keys(GD.UNIT).filter((u) => des.some((g) => g.uarch === u));
     const selU = h('select', { id: 'gd-uarch', 'aria-label': '世代' }, uarchs.map((u) => h('option', { value: u, text: GD.UNIT[u].brand + ' ' + u })));
     const selC = h('select', { id: 'gd-cls', 'aria-label': '区分' }, [h('option', { value: 'dgpu', text: 'dGPU' }), h('option', { value: 'igpu', text: 'iGPU' })]);
-    const row = (id, label, el) => h('span', { id, style: 'margin-right:12px;display:inline-block' }, h('label', null, label + ' ', el));
+    // 見出しと入力欄を 1 行にそろえる(.gd-field)。stack は見出しを上に・入力欄を全幅に
+    const fld = (label, el, id, stack) => h('div', { class: 'gd-field' + (stack ? ' gd-stack' : '') }, h('label', { for: id }, label), el);
+    const row = (id, label, el) => { const d = fld(label, el, el.id, true); d.id = id; return d; };
     const rBase = row('gd-r-base', 'ベース GPU', selBase); const rA = row('gd-r-a', '演算側 GPU(A)', selA); const rB = row('gd-r-b', 'メモリ側 GPU(B)', selB); const rU = row('gd-r-u', '世代', selU); const rC = row('gd-r-c', '区分', selC);
     const showRows = () => { const m = modeSel.value; rBase.style.display = m === 'reproduce' || m === 'improve' ? '' : 'none'; rA.style.display = rB.style.display = m === 'mix' ? '' : 'none'; rU.style.display = rC.style.display = m === 'new' ? '' : 'none'; };
     modeSel.addEventListener('change', showRows); showRows();
@@ -71,13 +73,13 @@
     const params = h('div', { id: 'gd-params' }); const inputs = {};
     const FLD = [['units', 'ユニット数', 1], ['perUnit', 'ユニットあたりシェーダー', 1], ['boostMHz', 'クロック MHz', 10], ['busBits', 'バス幅 bit', 32], ['rateGbps', '転送速度 Gbps/ピン', 0.1]];
     const derived = h('p', { id: 'gd-derived', class: 'small' });
-    const ambI = h('input', { type: 'number', id: 'gd-amb', value: '25', step: '1', style: 'width:5em', 'aria-label': '周囲温度' }); const tjI = h('input', { type: 'number', id: 'gd-tj', value: '100', step: '1', style: 'width:5em', 'aria-label': 'Tj 上限' });
-    const tjNote = h('span', { text: '(既定は冷却データの仮置き)' });
+    const ambI = h('input', { type: 'number', id: 'gd-amb', value: '25', step: '1', class: 'gd-in' }); const tjI = h('input', { type: 'number', id: 'gd-tj', value: '100', step: '1', class: 'gd-in' });
+    const tjNote = h('p', { class: 'small', text: '(既定は冷却データの仮置き)' });
     tjI.addEventListener('change', () => { tjI.dataset.src = 'user'; render(); }); ambI.addEventListener('change', () => render());
-    const thermalIn = h('div', { class: 'small' }, h('label', null, '周囲温度 ℃ ', ambI), ' ', h('label', null, 'Tj 上限 ℃ ', tjI), tjNote);
-    const nameI = h('input', { type: 'text', id: 'gd-name', style: 'width:18em', 'aria-label': '設計の名前' });
-    const nameRow = h('div', null, h('label', null, '名前 ', nameI));
-    FLD.forEach(([k, label, step]) => { const i = h('input', { type: 'number', id: 'gd-' + k, step: String(step), style: 'width:7em' }); inputs[k] = i; i.addEventListener('change', () => { const r = GD.setParam(design, k, i.value); if (r.ok) { design = r.design; msg.textContent = ''; commit(label + ' を ' + i.value + ' に'); } else { msg.textContent = r.error; render(); } }); params.appendChild(h('label', { style: 'margin-right:12px;display:inline-block' }, label + ' ', i)); });
+    const thermalIn = h('div', null, fld('周囲温度 ℃', ambI, 'gd-amb'), fld('Tj 上限 ℃', tjI, 'gd-tj'), tjNote);
+    const nameI = h('input', { type: 'text', id: 'gd-name', class: 'gd-in' });
+    const nameRow = fld('名前', nameI, 'gd-name', true);
+    FLD.forEach(([k, label, step]) => { const i = h('input', { type: 'number', id: 'gd-' + k, step: String(step), class: 'gd-in' }); inputs[k] = i; i.addEventListener('change', () => { const r = GD.setParam(design, k, i.value); if (r.ok) { design = r.design; msg.textContent = ''; commit(label + ' を ' + i.value + ' に'); } else { msg.textContent = r.error; render(); } }); params.appendChild(fld(label, i, 'gd-' + k)); });
     nameI.addEventListener('change', () => { if (design) { design.name = nameI.value; commit('名前を変更'); } });
     const unlockB = h('button', { type: 'button', class: 'btn', id: 'gd-unlock', onclick: () => { const r = GD.unlock(design); design = r.design; modeSel.value = 'improve'; commit('B 改良に切り替え'); } }, 'B 改良に切り替える(ロックを外す)');
     const useB = h('button', { type: 'button', class: 'btn primary', id: 'gd-use', onclick: () => {
@@ -92,42 +94,43 @@
       const m = modeSel.value; const r = GD.create({ mode: m, base: selBase.value, a: selA.value, b: selB.value, uarch: selU.value, cls: selC.value }, all); if (!r.ok) { msg.textContent = r.error; return; }
       design = r.design; board = design.cls === 'igpu' ? null : GB.defaultBoard(design, GD.evaluate(design, all), D); msg.textContent = ''; selected = null; tjI.dataset.src = ''; commit('設計を作る(' + design.name + ')');
     } }, '設計を作る');
-    const createBar = h('div', null, h('label', null, 'モード ', modeSel), ' ', rBase, rA, rB, rU, rC, createB);
-    const actions = h('div', null, unlockB, ' ', useB, ' ', saveB);
+    const createBar = h('div', null, fld('モード', modeSel, 'gd-mode', true), rBase, rA, rB, rU, rC, createB);
+    const actions = h('div', { class: 'gd-actions' }, unlockB, useB, saveB);
 
     // ---- ボード(dGPU のみ)----
-    const boardBox = h('div', { id: 'gd-board' });
-    const bsel = (id, label, optsArr, get, set) => { const s = h('select', { id, 'aria-label': label }, optsArr.map(([v, t]) => h('option', { value: String(v), text: t }))); s.value = String(get()); s.addEventListener('change', () => set(s.value)); return h('label', { style: 'margin-right:12px;display:inline-block' }, label + ' ', s); };
+    const boardCtl = h('div', { id: 'gd-board' }); const boardOut = h('div', { id: 'gd-board-out' });
+    const bsel = (id, label, optsArr, get, set) => { const s = h('select', { id }, optsArr.map(([v, t]) => h('option', { value: String(v), text: t }))); s.value = String(get()); s.addEventListener('change', () => set(s.value)); return fld(label, s, id); };
     const setBoard = (key, val, label) => { const r = GB.setField(board, key, val); if (!r.ok) { msg.textContent = r.error; render(); return; } board = r.board; msg.textContent = ''; commit(label); };
     function renderBoard(ev) {
-      while (boardBox.firstChild) boardBox.removeChild(boardBox.firstChild);
-      if (!design || design.cls === 'igpu' || !board) { if (design && design.cls === 'igpu') boardBox.appendChild(h('p', { class: 'small', text: 'ボード設計は dGPU のみです(iGPU・SoC 内蔵 GPU は CPU のパッケージの一部)。' })); return; }
+      while (boardCtl.firstChild) boardCtl.removeChild(boardCtl.firstChild); while (boardOut.firstChild) boardOut.removeChild(boardOut.firstChild);
+      if (!design || design.cls === 'igpu' || !board) { if (design && design.cls === 'igpu') boardCtl.appendChild(h('p', { class: 'small', text: 'ボード設計は dGPU のみです(iGPU・SoC 内蔵 GPU は CPU のパッケージの一部)。' })); return; }
       const locked = !!(design.locks && design.locks.params);
       const be = GB.evaluate(board, design, ev);
-      boardBox.appendChild(h('h4', { text: 'ボード(メモリ・電源・PCIe)' }));
-      const ctrl = h('div', { class: 'small' },
+      const ctrl = h('div', null,
         bsel('gb-type', 'メモリ種別', Object.keys(GB.MEM).map((k) => [k, k]), () => board.memType, (v) => setBoard('memType', v, 'メモリ種別を ' + v + ' に')),
         bsel('gb-chip', '1 チップ GB', [1, 2, 3].map((v) => [v, v + ' GB']), () => board.chipGB, (v) => setBoard('chipGB', v, '1 チップを ' + v + 'GB に')),
-        h('label', { style: 'margin-right:12px;display:inline-block' }, h('input', { type: 'checkbox', id: 'gb-clam', checked: board.clamshell ? 'checked' : null, onchange: (e) => setBoard('clamshell', e.target.checked, 'クラムシェル ' + (e.target.checked ? '有効' : '無効')) }), ' クラムシェル(1 チャネル 2 チップ)'),
+        h('label', { class: 'gd-check' }, h('input', { type: 'checkbox', id: 'gb-clam', checked: board.clamshell ? 'checked' : null, onchange: (e) => setBoard('clamshell', e.target.checked, 'クラムシェル ' + (e.target.checked ? '有効' : '無効')) }), ' クラムシェル(1 チャネル 2 チップ)'),
         bsel('gb-gen', 'PCIe 世代', [3, 4, 5].map((v) => [v, 'Gen' + v]), () => board.pcieGen, (v) => setBoard('pcieGen', v, 'PCIe を Gen' + v + ' に')),
         bsel('gb-lanes', 'レーン', GB.LANES.map((v) => [v, 'x' + v]), () => board.pcieLanes, (v) => setBoard('pcieLanes', v, 'PCIe を x' + v + ' に')));
-      const cn = (k, label) => { const i = h('input', { type: 'number', id: 'gb-' + k, min: '0', max: '4', step: '1', value: String(board.conn[k]), style: 'width:3.5em' }); i.addEventListener('change', () => setBoard('conn.' + k, i.value, label + ' を ' + i.value + ' に')); return h('label', { style: 'margin-right:12px;display:inline-block' }, label + ' ', i); };
-      const conn = h('div', { class: 'small' }, '補助電源: ', cn('pin6', '6 ピン(75W)'), cn('pin8', '8 ピン(150W)'), cn('v12', '12V-2x6(600W)'), `+ スロット ${GB.SLOT_W}W`);
-      boardBox.appendChild(ctrl); boardBox.appendChild(conn);
+      const cn = (k, label) => { const i = h('input', { type: 'number', id: 'gb-' + k, min: '0', max: '4', step: '1', value: String(board.conn[k]), class: 'gd-in' }); i.addEventListener('change', () => setBoard('conn.' + k, i.value, label + ' を ' + i.value + ' に')); return fld(label, i, 'gb-' + k); };
+      const conn = h('div', null, h('p', { class: 'small', text: `補助電源(+ スロット ${GB.SLOT_W}W)` }), cn('pin6', '6 ピン(75W)'), cn('pin8', '8 ピン(150W)'), cn('v12', '12V-2x6(600W)'));
+      boardCtl.appendChild(ctrl); boardCtl.appendChild(conn);
       if (locked) [...ctrl.querySelectorAll('select,input'), ...conn.querySelectorAll('input')].forEach((e) => { e.disabled = true; });
-      if (!be.ok) { boardBox.appendChild(h('p', { class: 'warn small', text: be.error })); return; }
+      if (!be.ok) { boardOut.appendChild(h('p', { class: 'warn small', text: be.error })); return; }
+      boardOut.appendChild(h('h4', { text: 'ボードの評価(メモリ・電源・PCIe)' }));
       const cl = { ok: '足りる', tight: '余裕なし', ng: '不足', unknown: '—' };
-      boardBox.appendChild(h('table', { class: 'small', id: 'gb-out', style: 'border-collapse:collapse;margin-top:4px' },
+      boardOut.appendChild(h('table', { class: 'gd-table', id: 'gb-out' },
         h('tr', null, h('td', { text: 'メモリ' }), h('th', { text: `${be.memType} ${board.chipGB}GB × ${be.chips} チップ = ${be.vramGB} GB` }), h('td', { text: board.vramPublished ? `公表の標準構成と一致(${{ pub: '各社の公式仕様で確認', sec: '公式は未確認・複数の第三者サイトが一致', unv: '未照合' }[board.vramSource] || '未照合'})` + (board.vramNote ? '・' + board.vramNote : '') : '(公表の標準構成から変更、または公表値なし)' })),
         h('tr', null, h('td', { text: 'メモリ帯域' }), h('th', { text: fmt(be.bwGBs, 0) + ' GB/s' }), h('td', { text: `容量あたりの性能 ${fmt(be.perfPerGB, 0)} / GB` })),
         h('tr', null, h('td', { text: '電源' }), h('th', { text: `供給 ${be.connectors.capW}W / 必要 ${be.connectors.needW == null ? '—' : Math.round(be.connectors.needW) + 'W'}` }), h('td', { text: cl[be.connectors.level] })),
         h('tr', null, h('td', { text: 'PCIe' }), h('th', { text: `Gen${be.pcie.gen} x${be.pcie.lanes} = ${be.pcie.gbps.toFixed(1)} GB/s` }), h('td', { text: '片方向' }))));
-      if (be.warnings.length) boardBox.appendChild(h('ul', { class: 'warn small' }, be.warnings.map((t) => h('li', { text: t }))));
-      boardBox.appendChild(h('p', { class: 'small', text: (board.connOfficial ? '補助電源の既定は NVIDIA の公式の「Required Power Connectors」(8 ピンの本数)です。' : '補助電源の既定は供給能力に足りる最小の組み合わせで、実製品のコネクタではありません。') + (board.pcieOfficial ? ' PCIe は Intel の仕様ページの値です。' : '') }));
-      boardBox.appendChild(h('p', { class: 'small', text: '冷却器・電源回路(VRM)・基板の層数・コストはデータがなく未実装です。' }));
+      if (be.warnings.length) boardOut.appendChild(h('ul', { class: 'gd-warn' }, be.warnings.map((t) => h('li', { text: t }))));
+      boardOut.appendChild(h('p', { class: 'small', text: (board.connOfficial ? '補助電源の既定は NVIDIA の公式の「Required Power Connectors」(8 ピンの本数)です。' : '補助電源の既定は供給能力に足りる最小の組み合わせで、実製品のコネクタではありません。') + (board.pcieOfficial ? ' PCIe は Intel の仕様ページの値です。' : '') }));
+      boardOut.appendChild(h('p', { class: 'small', text: '冷却器・電源回路(VRM)・基板の層数・コストはデータがなく未実装です。' }));
     }
 
     // ---- 評価・ダイ・詳細 ----
+    const kpi = h('div', { id: 'gd-kpi', class: 'gd-kpi', role: 'status', 'aria-live': 'polite' });
     const out = h('div', { id: 'gd-out', role: 'status', 'aria-live': 'polite' }); const dieBox = h('div', { id: 'gd-die' }); const cardBox = h('div', { id: 'gd-card', class: 'small', role: 'region', 'aria-label': 'ブロック詳細', 'aria-live': 'polite' }); const histBox = h('div', { id: 'gd-hist' });
     function renderCard(ev, fpn) {
       while (cardBox.firstChild) cardBox.removeChild(cardBox.firstChild);
@@ -143,20 +146,23 @@
     }
     function render() {
       while (out.firstChild) out.removeChild(out.firstChild); while (dieBox.firstChild) dieBox.removeChild(dieBox.firstChild);
-      if (!design) { params.style.display = 'none'; derived.textContent = ''; unlockB.style.display = useB.style.display = saveB.style.display = 'none'; nameRow.style.display = 'none'; thermalIn.style.display = 'none'; renderBoard(null); renderCard(null, null); renderHistory(); emit(); return; }
+      while (kpi.firstChild) kpi.removeChild(kpi.firstChild);
+      if (!design) { out.appendChild(h('p', { class: 'note', text: '左の「設計を始める」でモードとベースを選び、「設計を作る」を押してください。' })); params.style.display = 'none'; derived.textContent = ''; unlockB.style.display = useB.style.display = saveB.style.display = 'none'; nameRow.style.display = 'none'; thermalIn.style.display = 'none'; renderBoard(null); renderCard(null, null); renderHistory(); emit(); return; }
       params.style.display = ''; nameRow.style.display = ''; useB.style.display = saveB.style.display = ''; thermalIn.style.display = '';
       const locked = !!(design.locks && design.locks.params); unlockB.style.display = locked ? '' : 'none';
       FLD.forEach(([k]) => { inputs[k].value = k === 'rateGbps' ? String(+design[k].toFixed(4)) : design[k]; inputs[k].disabled = locked; });
       nameI.value = design.name;
       const ev = GD.evaluate(design, all); const U = GD.UNIT[design.uarch];
       derived.textContent = `${U ? U.unit : 'ユニット'} ${fmt(design.units)} × ${fmt(design.perUnit)} = シェーダー ${fmt(ev.shaders)}・帯域 ${fmt(ev.bwGBs, 1)} GB/s・演算量 ${fmt(ev.tflops, 2)} TFLOPS`;
-      out.appendChild(h('table', { class: 'small', style: 'border-collapse:collapse' },
-        h('tr', null, h('th', { text: '' }), h('th', { text: 'この設計' }), h('th', { text: 'ベース' })),
+      out.appendChild(h('h4', { text: '性能' }));
+      out.appendChild(h('table', { class: 'gd-table' },
+        h('tr', null, h('th', { text: '項目' }), h('th', { text: 'この設計' }), h('th', { text: 'ベース' })),
         h('tr', null, h('td', { text: '推定 OpenCL スコア(RTX 4060 = 100,000)' }), h('th', { text: fmt(ev.predicted) }), h('td', { text: ev.base ? fmt(ev.base.pred) + '(公開値 ' + fmt(ev.base.pub) + ')' : '—' })),
         h('tr', null, h('td', { text: 'ベースとの差' }), h('td', { text: ev.vsBase == null ? '—' : (ev.vsBase >= 0 ? '+' : '') + (ev.vsBase * 100).toFixed(1) + '%' }), h('td', { text: ev.base ? ev.base.name : '(ベースなし)' }))));
       const fa = (a) => (a ? fmt(a.areaMm2, 0) + ' mm²' : '—');
-      out.appendChild(h('table', { class: 'small', style: 'border-collapse:collapse;margin-top:6px' },
-        h('tr', null, h('th', { text: '' }), h('th', { text: 'この設計' }), h('th', { text: 'ベース(公表値)' })),
+      out.appendChild(h('h4', { text: '電力・ダイ面積' }));
+      out.appendChild(h('table', { class: 'gd-table' },
+        h('tr', null, h('th', { text: '項目' }), h('th', { text: 'この設計' }), h('th', { text: 'ベース(公表値)' })),
         h('tr', null, h('td', { text: '電力(TGP)の推定' }), h('th', { text: ev.powerW == null ? '—' : fmt(ev.powerW) + ' W' }), h('td', { text: ev.basePower ? fmt(ev.basePower) + ' W' : '—' })),
         h('tr', null, h('td', { text: 'ダイ面積の推定' }), h('th', { text: fa(ev.area) }), h('td', { text: ev.baseArea ? fmt(ev.baseArea.areaMm2, 1) + ' mm²(' + ev.baseArea.die + '・' + ev.baseArea.node + (ev.baseArea.transistorsB ? '・' + ev.baseArea.transistorsB + ' 十億トランジスタ' : '') + ')' : '—' })),
         h('tr', null, h('td', { text: '性能 / 電力(OpenCL ÷ W)' }), h('td', { text: ev.predicted != null && ev.powerW ? fmt(ev.predicted / ev.powerW, 0) : '—' }), h('td', { text: ev.base && ev.basePower && ev.base.pred ? fmt(ev.base.pred / ev.basePower, 0) : '—' }))));
@@ -174,7 +180,15 @@
       // カードの大きさの目安(NVIDIA の公式のリファレンスカードの実績の範囲)
       const cr = PHY && D.gpuCardFE ? PHY.cardDensityRange(all, D.gpuCardFE) : null; const cn = cr && ev.powerW ? PHY.cardNeed(ev.powerW, cr) : null; const feB = design.baseId && D.gpuCardFE ? D.gpuCardFE[design.baseId] : null;
       if (cn) out.appendChild(h('p', { class: 'small', id: 'gd-card-size', text: `カードの大きさの目安: 電力 ${fmt(ev.powerW)}W は、NVIDIA の公式のリファレンスカード(FE ${cr.n} 枚)の実績 ${cr.min.toFixed(2)}〜${cr.max.toFixed(2)} W/cm³ だと体積 ${fmt(cn.volMinCm3)}〜${fmt(cn.volMaxCm3)} cm³(304 × 137mm のカードなら ${cn.slotsMin.toFixed(1)}〜${cn.slotsMax.toFixed(1)} スロット)。${feB ? 'ベースの FE: ' + feB[0] + ' × ' + feB[1] + 'mm・' + feB[2] + ' スロット(' + fmt(PHY.cardVolumeCm3(feB)) + ' cm³)。' : ''}冷却器の方式で大きく違い、温度が収まる保証ではありません。` }));
-      if (ev.warnings.length) out.appendChild(h('ul', { class: 'warn small' }, ev.warnings.map((t) => h('li', { text: t }))));
+      if (ev.warnings.length) { out.appendChild(h('h4', { text: '警告' })); out.appendChild(h('ul', { class: 'gd-warn' }, ev.warnings.map((t) => h('li', { text: t })))); }
+      // 要点(中央の上のタイル): 評価の数字を大きく。ベースとの比較を 1 行で
+      const tile = (label, value, sub) => h('div', { class: 'gd-tile' }, h('div', { class: 'gd-tl', text: label }), h('div', { class: 'gd-tv', text: value }), h('div', { class: 'gd-ts', text: sub || '' }));
+      const pc = (x) => (x == null ? '' : (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%');
+      kpi.appendChild(tile('推定スコア', fmt(ev.predicted), ev.base ? 'ベース ' + fmt(ev.base.pred) + ' ' + pc(ev.vsBase) : 'OpenCL(RTX 4060 = 100,000)'));
+      kpi.appendChild(tile('電力(TGP)', ev.powerW == null ? '—' : fmt(ev.powerW) + ' W', ev.basePower ? 'ベース ' + fmt(ev.basePower) + ' W' : ''));
+      kpi.appendChild(tile('ダイ面積', am0 == null ? '—' : fmt(am0, 0) + ' mm²', ev.area ? '推定' : ev.baseArea ? '公表値(ベース)' : ''));
+      kpi.appendChild(tile('性能 / 電力', ev.predicted != null && ev.powerW ? fmt(ev.predicted / ev.powerW, 0) : '—', ev.base && ev.basePower && ev.base.pred ? 'ベース ' + fmt(ev.base.pred / ev.basePower, 0) : ''));
+      if (board && design.cls !== 'igpu') { const kb = GB.evaluate(board, design, ev); if (kb.ok) kpi.appendChild(tile('メモリ', kb.vramGB + ' GB', kb.memType + '・' + fmt(ev.bwGBs, 0) + ' GB/s')); }
       const am = ev.area ? ev.area.areaMm2 : ev.baseArea ? ev.baseArea.areaMm2 : null; const fpn = GD.floorplan(design, am);
       dieBox.appendChild(h('h4', { text: 'ダイの模式図' + (am ? `(約 ${fmt(fpn.widthMm, 1)} × ${fmt(fpn.heightMm, 1)} mm・${fmt(am, 0)} mm²)` : '(寸法は仮)') }));
       dieBox.appendChild(dieSvg(fpn, { width: o.dieWidth || 520, selected, onSelect: (id) => { selected = id; renderDieOnly(ev, fpn); } }));
@@ -192,7 +206,7 @@
       const a = loadSaved().map((x) => { const dd = GD.sanitize(x && x.design ? x.design : x); if (!dd.ok) return null; let bb = null; if (x && x.board) { const br = GB.sanitize(x.board); if (br.ok) bb = br.board; } return { design: dd.design, board: bb }; }).filter(Boolean);
       if (!a.length) { savedBox.appendChild(h('p', { class: 'small', text: '保存した設計はありません(ブラウザの localStorage。ほかのブラウザ・端末には移りません)' })); return; }
       const rows = GD.compareRows(a.map((x) => x.design), all);
-      savedBox.appendChild(h('table', { class: 'small', id: 'gd-cmp', style: 'border-collapse:collapse;width:100%' },
+      savedBox.appendChild(h('table', { class: 'gd-table', id: 'gd-cmp' },
         h('thead', null, h('tr', null, ['名前', '世代', '区分', 'ユニット', 'クロック', 'バス幅', '帯域 GB/s', 'TFLOPS', 'スコア', '先頭との差', '電力 W', '面積 mm²', '性能/電力', 'VRAM GB', ''].map((t) => h('th', { text: t })))),
         h('tbody', null, rows.map((r, i) => { const be = a[i].board ? GB.evaluate(a[i].board, a[i].design, GD.evaluate(a[i].design, all)) : null; return h('tr', null,
           h('td', { text: r.name }), h('td', { text: r.uarch }), h('td', { text: r.cls === 'igpu' ? 'iGPU' : 'dGPU' }), h('td', { text: fmt(r.units) }), h('td', { text: fmt(r.boostMHz) }), h('td', { text: fmt(r.busBits) }), h('td', { text: fmt(r.bwGBs, 1) }), h('td', { text: fmt(r.tflops, 1) }),
@@ -202,7 +216,7 @@
     }
     api.renderSaved = renderSaved; api.refresh = render;
     renderSaved(); render();
-    return Object.assign(api, { els: { createBar, msg, nameRow, params, derived, thermalIn, actions, boardBox, out, dieBox, cardBox, savedBox, histBox } });
+    return Object.assign(api, { els: { createBar, msg, nameRow, params, derived, thermalIn, actions, boardCtl, boardOut, kpi, out, dieBox, cardBox, savedBox, histBox } });
   }
 
   // ダイアログ(従来の配置。メイン画面の GPU 画面は js/ui/gpuws.js)
@@ -211,7 +225,7 @@
     const e = d.els;
     DG.open('GPU 設計', h('div', { class: 'gpudesign-dialog', style: 'padding:10px 14px;overflow:auto' },
       h('p', { class: 'note', text: 'GPU を CPU と同じ 4 つのモードで設計します(dGPU はボードのメモリ・電源・PCIe まで)。メイン画面の「GPU 画面」では、ダイの表示・ブロックの詳細・履歴・書き出しも使えます。' }),
-      e.createBar, e.msg, e.nameRow, e.params, e.derived, e.thermalIn, e.actions, e.out, e.boardBox, e.dieBox, e.cardBox, h('h4', { text: '保存した設計の比較' }), e.savedBox));
+      e.createBar, e.msg, e.nameRow, e.params, e.derived, e.actions, e.kpi, e.out, h('h4', { text: 'ボード' }), e.boardCtl, e.boardOut, h('h4', { text: '熱の条件' }), e.thermalIn, e.dieBox, e.cardBox, h('h4', { text: '保存した設計の比較' }), e.savedBox));
   }
   root.SDS.ui.gpudesign = { openGpuDesign, createDesigner, dieSvg };
 })(window);

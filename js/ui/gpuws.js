@@ -10,13 +10,18 @@
     const { h } = root.SDS.ui.dom;
     designer = root.SDS.ui.gpudesign.createDesigner({ dieWidth: 560 });
     const e = designer.els;
+    // 折りたたみできる区画(.gd-sec)。左の操作は「設計を始める → パラメータ → ボード → 熱の条件」の順
+    const sec = (title, open, ...kids) => h('details', Object.assign({ class: 'gd-sec' }, open ? { open: 'open' } : {}), h('summary', { text: title }), h('div', { class: 'gd-secbody' }, ...kids));
     ws = h('section', { id: 'gpuws', 'aria-label': 'GPU 画面', hidden: 'hidden' },
       h('aside', { id: 'gpuws-left', 'aria-label': 'GPU の操作' },
-        h('div', { class: 'gpuws-head' }, h('strong', { text: 'GPU 設計' }), ' ', h('button', { type: 'button', class: 'btn', id: 'gpuws-back', onclick: () => leave() }, 'CPU 画面へ戻る')),
-        h('p', { class: 'note small', text: 'CPU と同じ 4 つのモードで GPU を設計します(dGPU はボードのメモリ・電源・PCIe まで)。ダイの図は写真ではなく概念図です。' }),
-        e.createBar, e.msg, e.nameRow, e.params, e.derived, e.thermalIn, e.actions, e.boardBox),
-      h('section', { id: 'gpuws-center', 'aria-label': 'ダイの模式図' }, e.dieBox, e.cardBox),
-      h('aside', { id: 'gpuws-right', 'aria-label': '評価' }, h('h3', { text: '評価' }), e.out),
+        h('div', { class: 'gpuws-head' }, h('strong', { text: 'GPU 設計' }), h('button', { type: 'button', class: 'btn', id: 'gpuws-back', onclick: () => leave() }, 'CPU 画面へ戻る')),
+        sec('1. 設計を始める', true, e.createBar, e.msg),
+        sec('2. パラメータ', true, e.nameRow, e.params, e.derived, e.actions),
+        sec('3. ボード(dGPU)', true, e.boardCtl),
+        sec('4. 熱の条件', false, e.thermalIn),
+        h('p', { class: 'note small', text: 'ダイの図は写真ではなく概念図です。スコア・電力・面積は推定です(設計書 2026-11-25〜12-01)。' })),
+      h('section', { id: 'gpuws-center', 'aria-label': 'ダイの模式図' }, e.kpi, e.dieBox, e.cardBox),
+      h('aside', { id: 'gpuws-right', 'aria-label': '評価' }, h('h3', { text: '評価' }), e.out, e.boardOut),
       h('footer', { id: 'gpuws-bottom' }, h('section', { 'aria-label': '履歴' }, h('h4', { text: '履歴' }), e.histBox), h('section', { 'aria-label': '保存した設計の比較', id: 'gpuws-saved' }, h('h4', { text: '保存した設計の比較' }), e.savedBox)));
     const app = $('app'); const wa = $('workarea'); app.insertBefore(ws, wa.nextSibling);
     designer.onChange(() => syncButtons());

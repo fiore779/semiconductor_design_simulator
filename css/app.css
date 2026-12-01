@@ -315,16 +315,61 @@ details.more[open] > summary { color: var(--text); }
   #help { right: 4px; left: 4px; width: auto; }
 }
 
-/* GPU 画面(js/ui/gpuws.js。CPU 画面の #workarea・#bottom と切り替える) */
-#gpuws { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 340px) minmax(240px, 1fr) minmax(280px, 400px); grid-template-rows: minmax(0, 1fr) auto; }
+/* GPU 画面(js/ui/gpuws.js。CPU 画面の #workarea・#bottom と切り替える)。左 = 操作・中央 = 要点とダイ・右 = 評価・下 = 履歴と保存した設計 */
+#gpuws { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) minmax(220px, 1fr) minmax(260px, 400px); grid-template-rows: minmax(0, 1fr) auto; }
 #gpuws[hidden] { display: none; }
-#gpuws-left, #gpuws-right { background: var(--panel); padding: 8px 10px; overflow: auto; min-height: 0; }
+#gpuws-left, #gpuws-right { background: var(--panel); padding: 8px 10px; overflow-x: hidden; overflow-y: auto; min-height: 0; min-width: 0; }
 #gpuws-right { border-left: 1px solid var(--border); }
-#gpuws-center { padding: 8px 12px; overflow: auto; min-height: 0; }
-#gpuws-bottom { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(200px, 0.6fr) 1.4fr; gap: 1px; background: var(--border); border-top: 1px solid var(--border); max-height: 220px; }
-#gpuws-bottom > section { background: var(--panel); padding: 6px 10px; overflow: auto; min-width: 0; }
-.gpuws-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-#gpuws h3, #gpuws h4 { margin: 8px 0 4px; }
+#gpuws-left { border-right: 1px solid var(--border); }
+#gpuws-center { padding: 10px 14px; overflow: auto; min-height: 0; min-width: 0; }
+#gpuws-bottom { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(200px, 0.5fr) 1.5fr; gap: 1px; background: var(--border); border-top: 1px solid var(--border); max-height: 150px; }
+#gpuws-bottom > section { background: var(--panel); padding: 4px 10px; overflow: auto; min-width: 0; }
+#gpuws-bottom ol { margin: 0; padding-left: 1.4em; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.gpuws-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 6px; }
+#gpuws h3, #gpuws h4 { margin: 10px 0 4px; }
+#gpuws h4 { color: var(--text); font-size: 0.95em; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
 #gpuws svg rect:focus { outline: 2px solid #ffd23f; }
-@media (max-width: 1000px) { #gpuws { display: flex; flex-direction: column; overflow: auto; } #gpuws-left, #gpuws-right { overflow: visible; border: none; border-bottom: 1px solid var(--border); } #gpuws-bottom { max-height: none; grid-template-columns: 1fr; } }
+#gpuws select, #gpuws input[type="text"], #gpuws input[type="number"] { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; min-width: 0; }
+#gpuws input:disabled, #gpuws select:disabled { opacity: 0.6; }
+/* 区画(折りたたみ) */
+.gd-sec { border: 1px solid var(--border); border-radius: 6px; margin: 8px 0; background: var(--bg); }
+.gd-sec > summary { cursor: pointer; padding: 6px 10px; font-weight: bold; list-style-position: inside; }
+.gd-secbody { padding: 2px 10px 10px; }
+/* 入力欄: 見出しと値を 1 行にそろえる */
+.gd-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 6.2em); gap: 8px; align-items: center; margin: 4px 0; }
+.gd-field > label { overflow-wrap: anywhere; }
+.gd-field.gd-stack { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.gd-field .gd-in, .gd-field select { width: 100%; }
+.gd-check { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.gd-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.gd-actions .btn { flex: 1 1 auto; }
+#gd-create { width: 100%; margin-top: 6px; }
+/* 要点のタイル(中央の上) */
+.gd-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.gd-tile { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--panel); min-width: 0; }
+.gd-tl { font-size: 0.8em; color: var(--muted); }
+.gd-tv { font-size: 1.45em; font-weight: bold; line-height: 1.25; overflow-wrap: anywhere; }
+.gd-ts { font-size: 0.8em; color: var(--muted); }
+/* 評価の表 */
+.gd-table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+.gd-table th, .gd-table td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+.gd-table th { color: var(--muted); font-weight: normal; }
+.gd-table tr > :nth-child(2) { font-weight: bold; }
+.gd-table tr + tr > th { color: var(--text); }
+.gd-table tr > :nth-child(2) { white-space: nowrap; }
+#gd-cmp tr > :nth-child(2) { white-space: nowrap; }
+/* ボードの表: 項目名は折り返さず、値は折り返す。補足(3 列目)は小さく */
+#gb-out tr > :first-child { white-space: nowrap; color: var(--muted); }
+#gb-out tr > :nth-child(2) { white-space: normal; }
+#gb-out tr > :nth-child(3) { color: var(--muted); font-size: 0.88em; }
+#gd-cmp { font-size: 0.85em; }
+#gd-cmp th, #gd-cmp td { white-space: nowrap; }
+#gd-cmp tr > :nth-child(2) { font-weight: normal; }
+.gd-warn { margin: 4px 0; padding: 6px 10px 6px 26px; background: var(--warn-bg); color: var(--warn); border-radius: 4px; font-size: 0.9em; }
+#gd-card { margin-top: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+#gd-card h4 { border: none; margin-top: 2px; }
+#gd-card ul { margin: 4px 0; padding-left: 1.2em; }
+#gd-die svg { display: block; margin: 4px auto; }
+@media (max-width: 1200px) { #gpuws { grid-template-columns: minmax(250px, 290px) minmax(200px, 1fr) minmax(250px, 330px); } }
+@media (max-width: 760px) { #gpuws { display: flex; flex-direction: column; overflow: auto; } #gpuws-left, #gpuws-right { overflow: visible; border: none; border-bottom: 1px solid var(--border); max-height: none; } #gpuws-bottom { max-height: none; grid-template-columns: 1fr; } }
 #workarea[hidden] { display: none; }
