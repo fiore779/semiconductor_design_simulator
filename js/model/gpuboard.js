@@ -44,8 +44,10 @@
     const m = base ? resolveMemory(base.gb, ch) : null;
     const off = design.baseId && data && data.gpuOfficial ? data.gpuOfficial[design.baseId] : null; const connOff = !!(off && off.conn);
     const pcie = off && off.pcie ? off.pcie : null;
-    return { memType: type, chipGB: m ? m.chipGB : MEM[type].chipGB[MEM[type].chipGB.length - 1], clamshell: m ? m.clamshell : false, pcieGen: pcie ? pcie.gen : PCIE_DEFAULT_GEN[design.uarch] || 4, pcieLanes: pcie ? pcie.lanes : 16,
+    const res = { memType: type, chipGB: m ? m.chipGB : MEM[type].chipGB[MEM[type].chipGB.length - 1], clamshell: m ? m.clamshell : false, pcieGen: pcie ? pcie.gen : PCIE_DEFAULT_GEN[design.uarch] || 4, pcieLanes: pcie ? pcie.lanes : 16,
       conn: connOff ? Object.assign({}, off.conn) : defaultConnectors(ev && ev.powerW ? ev.powerW : 0), connOfficial: connOff, pcieOfficial: !!pcie, vramPublished: !!base, vramSource: base ? base.s : null, vramNote: base && base.note ? base.note : null };
+    const GC = root.SDS && root.SDS.model && root.SDS.model.gpucard; if (GC) Object.assign(res, GC.defaults(design, ev, res, data)); // 電源回路(VRM)・冷却器の既定
+    return res;
   }
   // 評価。b = ボード、design = GPU 設計、ev = gpudesign.evaluate の結果
   function evaluate(b, design, ev) {
@@ -68,6 +70,7 @@
   const FIELDS = { chipGB: [1, 3], pcieGen: [3, 5], pcieLanes: [1, 16] };
   // ボードの 1 つの項目を変える(新しいボードを返す)。key: memType / chipGB / clamshell / pcieGen / pcieLanes / conn.pin6 / conn.pin8 / conn.v12
   function setField(b, key, value) {
+    if (key.startsWith('vrm.') || key.startsWith('cooler.')) { const GC = root.SDS && root.SDS.model && root.SDS.model.gpucard; if (!GC) return fail('ボード全体のモジュールが読み込まれていません'); return key === 'cooler.kind' ? GC.setKind(b, value) : GC.setField(b, key, value); }
     const n = clone(b);
     if (key === 'memType') { if (!MEM[value]) return fail('メモリ種別が不正です'); n.memType = value; const M = MEM[value]; if (!M.chipGB.includes(n.chipGB)) n.chipGB = M.chipGB[M.chipGB.length - 1]; n.vramPublished = false; return { ok: true, board: n }; }
     if (key === 'clamshell') { n.clamshell = !!value; n.vramPublished = false; return { ok: true, board: n }; }
@@ -84,6 +87,7 @@
     if (![1, 2, 3].includes(n.chipGB)) return fail('チップ容量が不正です');
     if (!PCIE_GBPS[n.pcieGen] || !LANES.includes(n.pcieLanes)) return fail('PCIe が不正です');
     for (const k of Object.keys(CONN_W)) { const v = o.conn && +o.conn[k]; if (v == null || !Number.isInteger(v) || v < 0 || v > 4) return fail('コネクタ数が不正です'); n.conn[k] = v; }
+    const GC = root.SDS && root.SDS.model && root.SDS.model.gpucard; if (GC) { const r = GC.sanitize(o); if (!r.ok) return fail(r.error); Object.assign(n, r.parts); }
     return { ok: true, board: n };
   }
   const api = { MEM, PCIE_GBPS, CONN_W, SLOT_W, LANES, resolveMemory, defaultConnectors, defaultBoard, evaluate, setField, sanitize };

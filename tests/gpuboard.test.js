@@ -5,7 +5,7 @@ const assert = require('node:assert');
 globalThis.window = globalThis;
 require('../data/gpus.js'); require('../data/igpus.js'); require('../data/socgpus.js'); require('../data/gpudies.js'); require('../data/gpuvram.js'); require('../data/gpuofficial.js');
 const GP = require('../js/sim/gpuperf.js'); require('../js/sim/gpuphys.js');
-const GD = require('../js/model/gpudesign.js'); const GB = require('../js/model/gpuboard.js');
+const GD = require('../js/model/gpudesign.js'); const GB = require('../js/model/gpuboard.js'); const GC = require('../js/model/gpucard.js');
 const SD = globalThis.SDS_DATA; const all = SD.gpus.concat(SD.igpus, SD.socgpus);
 
 test('VRAM データ: 全 dGPU を覆い、容量 ÷ チャネル数(バス幅 ÷ 32)が 1 チップの容量(クラムシェル含む)で割り切れる。種別は NVIDIA 公式の記載どおり', () => {
@@ -97,4 +97,59 @@ test('カードの大きさの目安: 公式の FE 寸法 16 枚の電力 ÷ 体
   // FE の実績は、自分の電力で範囲に入る(範囲の定義どおり)
   SD.gpus.filter((g) => fe[g.id]).forEach((g) => { const nn = PH2.cardNeed(g.tgpW, r); const v = PH2.cardVolumeCm3(fe[g.id]); assert.ok(v >= nn.volMinCm3 - 1e-9 && v <= nn.volMaxCm3 + 1e-9, g.id); });
   assert.strictEqual(PH2.cardNeed(0, r), null); assert.strictEqual(PH2.cardNeed(200, null), null); assert.strictEqual(PH2.cardDensityRange(SD.gpus, {}), null);
+});
+
+// ---- ボード全体(js/model/gpucard.js): 電力配分・電源回路・冷却器・模式図 ----
+const mk = (id) => { const d = GD.create({ mode: 'reproduce', base: id }, all).design; const ev = GD.evaluate(d, all); return { d, ev, b: GB.defaultBoard(d, ev, SD) }; };
+
+test('ボードの既定: 冷却器は公式の FE 寸法(あれば)・電源回路は電流に足りる最小の相数。電力配分は TGP に一致', () => {
+  const { d, ev, b } = mk('nv-rtx4090');
+  assert.ok(b.cooler.official && b.cooler.lengthMm === 304 && b.cooler.widthMm === 137 && b.cooler.slots === 3 && b.cooler.kind === 'axial');
+  const bd = GC.breakdown(b, d, ev); assert.ok(bd.valid); assert.ok(Math.abs(bd.mem + bd.fan + bd.misc + bd.core - bd.tgp) < 1e-9, '配分の合計 = TGP'); assert.ok(Math.abs(bd.die - bd.core * b.vrm.eff) < 1e-9 && Math.abs(bd.amps - bd.die / b.vrm.vcore) < 1e-9);
+  assert.strictEqual(bd.chips, 12); assert.ok(Math.abs(bd.mem - 12 * GC.MEM_W.GDDR6X) < 1e-9);
+  const e = GC.evaluate(b, d, ev); assert.ok(e.ok && e.vrm.level !== 'ng'); assert.strictEqual(b.vrm.phases, e.vrm.neededPhases, '既定の相数 = 必要な最小'); assert.ok(e.vrm.util > 0.5 && e.vrm.util <= 1);
+  // FE 寸法がない SKU は電力から
+  const r = mk('amd-rx7800xt'); assert.ok(!r.b.cooler.official && r.b.cooler.slots >= 2);
+  // 公式 FE の 16 枚は、既定のままで冷却器の電力密度が範囲内(ok)
+  SD.gpus.filter((g) => SD.gpuCardFE[g.id]).forEach((g) => { const x = mk(g.id); const ce = GC.evaluate(x.b, x.d, x.ev); assert.ok(['ok', 'tight'].includes(ce.cooler.level), g.id + ' ' + ce.cooler.density + ' ' + ce.cooler.level); });
+});
+
+test('電源回路: 相数を減らすと 1 相あたりの電流が増え、定格を超えると警告。ステージの定格・効率の変更。範囲外は拒否', () => {
+  const { d, ev, b } = mk('nv-rtx4070');
+  const one = GB.setField(b, 'vrm.phases', 1).board; const e1 = GC.evaluate(one, d, ev); assert.strictEqual(e1.vrm.level, 'ng'); assert.ok(e1.warnings.some((t) => /相数を/.test(t)));
+  assert.ok(e1.vrm.perPhaseA > GC.evaluate(b, d, ev).vrm.perPhaseA);
+  const big = GB.setField(b, 'vrm.stageA', 120).board; assert.ok(GC.evaluate(big, d, ev).vrm.perPhaseA === GC.evaluate(b, d, ev).vrm.perPhaseA && GC.evaluate(big, d, ev).vrm.util < GC.evaluate(b, d, ev).vrm.util);
+  assert.ok(GC.evaluate(GB.setField(b, 'vrm.eff', 0.85).board, d, ev).vrm.lossW > GC.evaluate(b, d, ev).vrm.lossW, '効率が低いと損失が増える');
+  ['vrm.phases:0', 'vrm.phases:2.5', 'vrm.stageA:5', 'vrm.vcore:9', 'vrm.eff:1', 'cooler.fans:9', 'cooler.lengthMm:10', 'cooler.slots:7', 'cooler.zzz:1'].forEach((kv) => { const [k, v] = kv.split(':'); assert.ok(!GB.setField(b, k, v).ok, kv); });
+  assert.ok(!GB.setField(b, 'cooler.kind', 'x').ok && GB.setField(b, 'cooler.kind', 'blower').ok);
+  // ファンを増やすと GPU への電力配分が減る(TGP の中でファンが電力を使う)
+  assert.ok(GC.breakdown(GB.setField(b, 'cooler.fans', 6).board, d, ev).die < GC.breakdown(b, d, ev).die);
+});
+
+test('冷却器: 体積が小さすぎると電力密度の警告。ブロワー・液冷は実績データなしの注記。ファン 0 基の警告', () => {
+  const { d, ev, b } = mk('nv-rtx4090');
+  const small = GB.setField(GB.setField(b, 'cooler.slots', 1).board, 'cooler.lengthMm', 200).board; const es = GC.evaluate(small, d, ev); assert.strictEqual(es.cooler.level, 'ng'); assert.ok(es.warnings.some((t) => /電力密度/.test(t)));
+  const bl = GC.evaluate(GB.setField(b, 'cooler.kind', 'blower').board, d, ev); assert.strictEqual(bl.cooler.level, 'unknown'); assert.ok(bl.warnings.some((t) => /実績データがない/.test(t)));
+  assert.ok(GC.evaluate(GB.setField(b, 'cooler.fans', 0).board, d, ev).warnings.some((t) => /ファンが 0 基/.test(t)));
+  const hot = mk('nv-rtx4090'); const noMem = GB.setField(hot.b, 'cooler.fans', 6).board; // 電力配分が足りない極端な例は valid:false を返す(メモリ・ファンが TGP を超える)
+  const tiny = mk('nv-rtx3050'); const hugeMem = Object.assign({}, tiny.b, { memType: 'GDDR6X', clamshell: true, cooler: Object.assign({}, tiny.b.cooler, { fans: 6 }) });
+  const bd = GC.breakdown(hugeMem, Object.assign({}, tiny.d, { busBits: 512 }), tiny.ev); assert.ok(bd && !bd.valid); assert.ok(GC.evaluate(hugeMem, Object.assign({}, tiny.d, { busBits: 512 }), tiny.ev).warnings.some((t) => /配分が足りません/.test(t)));
+});
+
+test('ボードの模式図: ブロックは基板の内側で重ならない。メモリはチップ数ぶん、電源ステージは相数ぶん、補助電源はコネクタ数ぶん。ファンは本数ぶん', () => {
+  const eps = 1e-6;
+  ['nv-rtx4090', 'nv-rtx4070', 'amd-rx7800xt', 'nv-rtx5090', 'intel-arc-b580', 'amd-rx6500xt'].forEach((id) => {
+    const { d, ev, b } = mk(id); const fp = GD.floorplan(d, ev.area ? ev.area.areaMm2 : ev.baseArea ? ev.baseArea.areaMm2 : null); const lay = GC.layout(b, d, { w: fp.widthMm, h: fp.heightMm });
+    assert.strictEqual(lay.overflow.mem, 0, id + ' メモリが載り切らない'); assert.strictEqual(lay.overflow.vrm, 0, id + ' 電源ステージが載り切らない');
+    assert.strictEqual(lay.blocks.filter((x) => x.kind === 'mem').length, b.clamshell ? Math.ceil(GC.breakdown(b, d, ev).chips / 2) : GC.breakdown(b, d, ev).chips);
+    assert.strictEqual(lay.blocks.filter((x) => x.kind === 'vrm').length, b.vrm.phases); assert.strictEqual(lay.blocks.filter((x) => x.kind === 'conn').length, b.conn.pin6 + b.conn.pin8 + b.conn.v12); assert.strictEqual(lay.fans.length, b.cooler.fans);
+    lay.blocks.forEach((x) => assert.ok(x.x >= -eps && x.y >= -eps && x.x + x.w <= lay.widthMm + eps && x.y + x.h <= lay.heightMm + eps, id + ' ' + x.id));
+    for (let i = 0; i < lay.blocks.length; i++) for (let j = i + 1; j < lay.blocks.length; j++) { const a = lay.blocks[i]; const c = lay.blocks[j]; if (a.kind === 'pcie' || c.kind === 'pcie') continue; assert.ok(a.x + a.w <= c.x + eps || c.x + c.w <= a.x + eps || a.y + a.h <= c.y + eps || c.y + c.h <= a.y + eps, id + ': ' + a.id + ' と ' + c.id); }
+  });
+});
+
+test('ボードの保存: vrm・cooler つきで書き出し→読み込みが一致。壊れた vrm・cooler は拒否。古いファイル(vrm なし)も読める', () => {
+  const { d, ev, b } = mk('nv-rtx4070'); const text = GD.serializeFile(d, b); const r = GD.parseFile(text); assert.ok(r.ok); assert.deepStrictEqual(r.board.vrm, Object.assign({}, b.vrm, { derived: false })); assert.deepStrictEqual(r.board.cooler, Object.assign({}, b.cooler, { official: false }));
+  const bad = JSON.parse(text); bad.board.vrm.phases = 0; assert.ok(!GD.parseFile(JSON.stringify(bad)).ok); const bad2 = JSON.parse(text); bad2.board.cooler.kind = 'x'; assert.ok(!GD.parseFile(JSON.stringify(bad2)).ok);
+  const old = JSON.parse(text); delete old.board.vrm; delete old.board.cooler; const ro = GD.parseFile(JSON.stringify(old)); assert.ok(ro.ok && ro.board.vrm === undefined, '古いファイルは vrm なしで読める(画面側が既定を入れる)');
 });

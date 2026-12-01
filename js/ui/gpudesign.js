@@ -20,6 +20,17 @@
     if (o.onSelect) svg.addEventListener('click', () => o.onSelect(null));
     return svg;
   }
+  // ボードの模式図(GPU・メモリ・電源ステージ・補助電源・PCIe・ファン)を SVG にする。幅 opts.width(既定 520)
+  const BCOL = { gpu: '#2f6f9f', mem: '#7a5fa8', vrm: '#c9922e', conn: '#b04a4a', pcie: '#c0a050' };
+  function boardSvg(lay, opts) {
+    const o = opts || {}; const sc = (o.width || 520) / lay.widthMm; const w = lay.widthMm * sc; const hh = lay.heightMm * sc; const pad = 4;
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `${-pad} ${-pad} ${w + 2 * pad} ${hh + 2 * pad}`); svg.setAttribute('width', String(Math.round(w + 2 * pad))); svg.style.maxWidth = '100%'; svg.style.height = 'auto'; svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'dGPU ボードの模式図'); svg.setAttribute('id', 'gd-boardsvg');
+    const el = (tag, at, title) => { const e = document.createElementNS(NS, tag); Object.keys(at).forEach((k) => e.setAttribute(k, String(at[k]))); if (title) { const t = document.createElementNS(NS, 'title'); t.textContent = title; e.appendChild(t); } svg.appendChild(e); return e; };
+    el('rect', { x: 0, y: 0, width: w, height: hh, fill: '#1f4d3a', stroke: '#8fbfa5', 'stroke-width': 1 }, '基板(PCB)');
+    lay.blocks.forEach((b) => el('rect', { x: b.x * sc, y: b.y * sc, width: b.w * sc, height: b.h * sc, fill: BCOL[b.kind] || '#888', stroke: '#0008', 'stroke-width': 0.5 }, b.label));
+    lay.fans.forEach((f) => el('circle', { cx: f.cx * sc, cy: f.cy * sc, r: f.r * sc, fill: '#ffffff12', stroke: '#cfe', 'stroke-width': 1, 'stroke-dasharray': '4 3' }, 'ファン'));
+    return svg;
+  }
   // 保存した設計(localStorage 'sds.gpudesigns')。使えない環境でも画面は動く(メモリ上のみ)。ボードも一緒に保存する
   const KEY = 'sds.gpudesigns'; let memStore = [];
   function loadSaved() { try { const t = root.localStorage && root.localStorage.getItem(KEY); if (t) { const a = JSON.parse(t); if (Array.isArray(a)) return a; } } catch (e) { /* 使えない */ } return memStore; }
@@ -62,7 +73,7 @@
       history: () => hist.map((s, i) => ({ label: s.label, current: i === hi })),
       onChange(cb) { listeners.push(cb); },
       // 設計を読み込む(ファイル・保存した設計)。board が無い dGPU には既定のボードを付ける
-      load(d, b, label) { design = clone(d); board = b ? clone(b) : null; if (!board && design.cls !== 'igpu') board = GB.defaultBoard(design, GD.evaluate(design, all), D); if (design.cls === 'igpu') board = null; modeSel.value = design.mode; selected = null; msg.textContent = ''; tjI.dataset.src = ''; commit(label || '開く'); },
+      load(d, b, label) { design = clone(d); board = b ? clone(b) : null; if (!board && design.cls !== 'igpu') board = GB.defaultBoard(design, GD.evaluate(design, all), D); if (design.cls === 'igpu') board = null; if (board && (!board.vrm || !board.cooler)) { const ev0 = GD.evaluate(design, all); Object.assign(board, root.SDS.model.gpucard.defaults(design, ev0, board, D)); } modeSel.value = design.mode; selected = null; msg.textContent = ''; tjI.dataset.src = ''; commit(label || '開く'); },
       serialize: () => (design ? GD.serializeFile(design, board) : null),
       evaluate: () => (design ? GD.evaluate(design, all) : null),
       board: () => board && clone(board),
@@ -115,7 +126,13 @@
       const cn = (k, label) => { const i = h('input', { type: 'number', id: 'gb-' + k, min: '0', max: '4', step: '1', value: String(board.conn[k]), class: 'gd-in' }); i.addEventListener('change', () => setBoard('conn.' + k, i.value, label + ' を ' + i.value + ' に')); return fld(label, i, 'gb-' + k); };
       const conn = h('div', null, h('p', { class: 'small', text: `補助電源(+ スロット ${GB.SLOT_W}W)` }), cn('pin6', '6 ピン(75W)'), cn('pin8', '8 ピン(150W)'), cn('v12', '12V-2x6(600W)'));
       boardCtl.appendChild(ctrl); boardCtl.appendChild(conn);
-      if (locked) [...ctrl.querySelectorAll('select,input'), ...conn.querySelectorAll('input')].forEach((e) => { e.disabled = true; });
+      const GC = root.SDS.model.gpucard; const nf = (key, label, val, step) => { const id = 'gc-' + key.replace('.', '-'); const i = h('input', { type: 'number', id, step: String(step), value: String(val), class: 'gd-in' }); i.addEventListener('change', () => setBoard(key, i.value, label + ' を ' + i.value + ' に')); return fld(label, i, id); };
+      const sf = (key, id, label, optsArr, cur, set) => { const sl = h('select', { id }, optsArr.map(([v, t]) => h('option', { value: String(v), text: t }))); sl.value = String(cur); sl.addEventListener('change', () => set(sl.value)); return fld(label, sl, id); };
+      const vr = board.vrm; const cc = board.cooler;
+      const vrmBox = h('div', null, h('h4', { text: '電源回路(VRM)' }), nf('vrm.phases', '相数', vr.phases, 1), nf('vrm.stageA', 'ステージの定格 A', vr.stageA, 5), nf('vrm.vcore', 'コア電圧 V', vr.vcore, 0.05), nf('vrm.eff', '効率(0〜1)', vr.eff, 0.01), h('p', { class: 'small', text: '定格・電圧・効率は仮置きです(公開データなし)。相数の既定は電流に足りる最小。' }));
+      const coolBox = h('div', null, h('h4', { text: '冷却器' }), sf('cooler.kind', 'gc-kind', '種類', Object.keys(GC.KINDS).map((k) => [k, GC.KINDS[k]]), cc.kind, (v) => setBoard('cooler.kind', v, '冷却器を ' + GC.KINDS[v] + ' に')), sf('cooler.slots', 'gc-slots', 'スロット数', GC.SLOTS.map((v) => [v, v + ' スロット']), cc.slots, (v) => setBoard('cooler.slots', v, 'スロット数を ' + v + ' に')), nf('cooler.lengthMm', '長さ mm', cc.lengthMm, 1), nf('cooler.widthMm', '幅 mm', cc.widthMm, 1), nf('cooler.fans', 'ファン数', cc.fans, 1), h('p', { class: 'small', text: cc.official ? '寸法は NVIDIA の公式のリファレンスカード(FE)の値です。' : '寸法は電力からの既定です(公式の FE 寸法なし)。' }));
+      boardCtl.appendChild(vrmBox); boardCtl.appendChild(coolBox);
+      if (locked) [...boardCtl.querySelectorAll('select,input')].forEach((e) => { e.disabled = true; });
       if (!be.ok) { boardOut.appendChild(h('p', { class: 'warn small', text: be.error })); return; }
       boardOut.appendChild(h('h4', { text: 'ボードの評価(メモリ・電源・PCIe)' }));
       const cl = { ok: '足りる', tight: '余裕なし', ng: '不足', unknown: '—' };
@@ -125,12 +142,27 @@
         h('tr', null, h('td', { text: '電源' }), h('th', { text: `供給 ${be.connectors.capW}W / 必要 ${be.connectors.needW == null ? '—' : Math.round(be.connectors.needW) + 'W'}` }), h('td', { text: cl[be.connectors.level] })),
         h('tr', null, h('td', { text: 'PCIe' }), h('th', { text: `Gen${be.pcie.gen} x${be.pcie.lanes} = ${be.pcie.gbps.toFixed(1)} GB/s` }), h('td', { text: '片方向' }))));
       if (be.warnings.length) boardOut.appendChild(h('ul', { class: 'gd-warn' }, be.warnings.map((t) => h('li', { text: t }))));
+      const ce = GC.evaluate(board, design, ev); const lv = { ok: '余裕あり', tight: '余裕なし', ng: '不足', unknown: '評価なし' };
+      if (ce.ok && ce.breakdown) { const bd = ce.breakdown; const wf = (v) => fmt(v, 0) + ' W';
+        boardOut.appendChild(h('h4', { text: '電力配分(TGP の内訳)' }));
+        boardOut.appendChild(h('table', { class: 'gd-table', id: 'gc-power' },
+          h('tr', null, h('td', { text: 'TGP(推定)' }), h('th', { text: wf(bd.tgp) }), h('td', { text: '' })),
+          h('tr', null, h('td', { text: 'メモリ' }), h('th', { text: wf(bd.mem) }), h('td', { text: `${bd.chips} チップ × ${GC.MEM_W[board.memType]}W(仮置き)` })),
+          h('tr', null, h('td', { text: 'ファン' }), h('th', { text: wf(bd.fan) }), h('td', { text: `${board.cooler.fans} 基 × ${GC.FAN_W}W(仮置き)` })),
+          h('tr', null, h('td', { text: 'その他' }), h('th', { text: wf(bd.misc) }), h('td', { text: '基板の制御・LED・I/O(仮置き)' })),
+          h('tr', null, h('td', { text: 'GPU への入力' }), h('th', { text: bd.valid ? wf(bd.core) : '不足' }), h('td', { text: bd.valid ? `VRM 損失 ${fmt(bd.vrmLoss, 0)}W → ダイ ${fmt(bd.die, 0)}W` : '' })),
+          h('tr', null, h('td', { text: 'ダイの電流' }), h('th', { text: bd.valid ? fmt(bd.amps, 0) + ' A' : '—' }), h('td', { text: `コア ${board.vrm.vcore}V` }))));
+        if (ce.vrm) boardOut.appendChild(h('table', { class: 'gd-table', id: 'gc-vrm' }, h('tr', null, h('td', { text: '電源回路' }), h('th', { text: `${ce.vrm.phases} 相・1 相 ${fmt(ce.vrm.perPhaseA, 0)} A` }), h('td', { text: `上限 ${fmt(ce.vrm.limitA, 0)} A(定格 ${board.vrm.stageA}A × 0.8)・${lv[ce.vrm.level]}・必要 ${ce.vrm.neededPhases} 相以上` }))));
+        boardOut.appendChild(h('table', { class: 'gd-table', id: 'gc-cool' }, h('tr', null, h('td', { text: '冷却器' }), h('th', { text: `${fmt(ce.cooler.volCm3)} cm³(${board.cooler.slots} スロット)` }), h('td', { text: ce.cooler.density == null ? lv.unknown : `${ce.cooler.density.toFixed(2)} W/cm³・公式 FE の実績 ${ce.cooler.range.min.toFixed(2)}〜${ce.cooler.range.max.toFixed(2)}・${lv[ce.cooler.level]}` }))));
+      }
+      if (ce.warnings.length) boardOut.appendChild(h('ul', { class: 'gd-warn' }, ce.warnings.map((t) => h('li', { text: t }))));
       boardOut.appendChild(h('p', { class: 'small', text: (board.connOfficial ? '補助電源の既定は NVIDIA の公式の「Required Power Connectors」(8 ピンの本数)です。' : '補助電源の既定は供給能力に足りる最小の組み合わせで、実製品のコネクタではありません。') + (board.pcieOfficial ? ' PCIe は Intel の仕様ページの値です。' : '') }));
       boardOut.appendChild(h('p', { class: 'small', text: '冷却器・電源回路(VRM)・基板の層数・コストはデータがなく未実装です。' }));
     }
 
     // ---- 評価・ダイ・詳細 ----
     const kpi = h('div', { id: 'gd-kpi', class: 'gd-kpi', role: 'status', 'aria-live': 'polite' });
+    const boardView = h('div', { id: 'gd-boardview' });
     const out = h('div', { id: 'gd-out', role: 'status', 'aria-live': 'polite' }); const dieBox = h('div', { id: 'gd-die' }); const cardBox = h('div', { id: 'gd-card', class: 'small', role: 'region', 'aria-label': 'ブロック詳細', 'aria-live': 'polite' }); const histBox = h('div', { id: 'gd-hist' });
     function renderCard(ev, fpn) {
       while (cardBox.firstChild) cardBox.removeChild(cardBox.firstChild);
@@ -146,7 +178,7 @@
     }
     function render() {
       while (out.firstChild) out.removeChild(out.firstChild); while (dieBox.firstChild) dieBox.removeChild(dieBox.firstChild);
-      while (kpi.firstChild) kpi.removeChild(kpi.firstChild);
+      while (kpi.firstChild) kpi.removeChild(kpi.firstChild); while (boardView.firstChild) boardView.removeChild(boardView.firstChild);
       if (!design) { out.appendChild(h('p', { class: 'note', text: '左の「設計を始める」でモードとベースを選び、「設計を作る」を押してください。' })); params.style.display = 'none'; derived.textContent = ''; unlockB.style.display = useB.style.display = saveB.style.display = 'none'; nameRow.style.display = 'none'; thermalIn.style.display = 'none'; renderBoard(null); renderCard(null, null); renderHistory(); emit(); return; }
       params.style.display = ''; nameRow.style.display = ''; useB.style.display = saveB.style.display = ''; thermalIn.style.display = '';
       const locked = !!(design.locks && design.locks.params); unlockB.style.display = locked ? '' : 'none';
@@ -193,7 +225,14 @@
       dieBox.appendChild(h('h4', { text: 'ダイの模式図' + (am ? `(約 ${fmt(fpn.widthMm, 1)} × ${fmt(fpn.heightMm, 1)} mm・${fmt(am, 0)} mm²)` : '(寸法は仮)') }));
       dieBox.appendChild(dieSvg(fpn, { width: o.dieWidth || 520, selected, onSelect: (id) => { selected = id; renderDieOnly(ev, fpn); } }));
       dieBox.appendChild(h('p', { class: 'small', text: fpn.note + `。${fpn.groupName} ${fpn.groups}・メモリ ${fpn.memCtrl} ブロック` }));
-      renderBoard(ev); renderCard(ev, fpn); renderHistory(); emit();
+      renderBoard(ev); renderBoardView(fpn); renderCard(ev, fpn); renderHistory(); emit();
+    }
+    function renderBoardView(fpn) {
+      if (!design || design.cls === 'igpu' || !board || !board.vrm || !board.cooler) return;
+      const lay = root.SDS.model.gpucard.layout(board, design, { w: fpn.widthMm, h: fpn.heightMm });
+      boardView.appendChild(h('h4', { text: `ボードの模式図(基板 約 ${fmt(lay.widthMm, 0)} × ${fmt(lay.heightMm, 0)} mm)` }));
+      boardView.appendChild(boardSvg(lay, { width: o.dieWidth || 520 }));
+      boardView.appendChild(h('p', { class: 'small', text: lay.note + (lay.overflow.mem || lay.overflow.vrm ? `。載り切らないもの: メモリ ${lay.overflow.mem}・電源ステージ ${lay.overflow.vrm}(基板が小さい)` : '') }));
     }
     // ブロックを選んだだけのときはダイの図の強調と詳細カードだけ更新する(評価のやり直しをしない)
     function renderDieOnly(ev, fpn) {
@@ -216,7 +255,7 @@
     }
     api.renderSaved = renderSaved; api.refresh = render;
     renderSaved(); render();
-    return Object.assign(api, { els: { createBar, msg, nameRow, params, derived, thermalIn, actions, boardCtl, boardOut, kpi, out, dieBox, cardBox, savedBox, histBox } });
+    return Object.assign(api, { els: { createBar, msg, nameRow, params, derived, thermalIn, actions, boardCtl, boardOut, boardView, kpi, out, dieBox, cardBox, savedBox, histBox } });
   }
 
   // ダイアログ(従来の配置。メイン画面の GPU 画面は js/ui/gpuws.js)
@@ -225,7 +264,7 @@
     const e = d.els;
     DG.open('GPU 設計', h('div', { class: 'gpudesign-dialog', style: 'padding:10px 14px;overflow:auto' },
       h('p', { class: 'note', text: 'GPU を CPU と同じ 4 つのモードで設計します(dGPU はボードのメモリ・電源・PCIe まで)。メイン画面の「GPU 画面」では、ダイの表示・ブロックの詳細・履歴・書き出しも使えます。' }),
-      e.createBar, e.msg, e.nameRow, e.params, e.derived, e.actions, e.kpi, e.out, h('h4', { text: 'ボード' }), e.boardCtl, e.boardOut, h('h4', { text: '熱の条件' }), e.thermalIn, e.dieBox, e.cardBox, h('h4', { text: '保存した設計の比較' }), e.savedBox));
+      e.createBar, e.msg, e.nameRow, e.params, e.derived, e.actions, e.kpi, e.out, h('h4', { text: 'ボード' }), e.boardCtl, e.boardOut, h('h4', { text: '熱の条件' }), e.thermalIn, e.dieBox, e.boardView, e.cardBox, h('h4', { text: '保存した設計の比較' }), e.savedBox));
   }
   root.SDS.ui.gpudesign = { openGpuDesign, createDesigner, dieSvg };
 })(window);

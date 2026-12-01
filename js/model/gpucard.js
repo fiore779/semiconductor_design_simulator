@@ -1,0 +1,122 @@
+// dGPU のボード全体の設計(段階 2: 電源回路・冷却器・電力配分・ボードの模式図)。設計書 2026-12-01。UI に依存しない純関数。
+// js/model/gpuboard.js のボード(メモリ・補助電源・PCIe)に、電源回路(VRM)と冷却器を足す。board.vrm / board.cooler。
+// **この中の定数は多くが「仮置き」**(公開データがなく、一般的な値を置いた。画面に仮置きと出す): メモリ 1 チップの電力・ファン 1 基の電力・その他の電力・電源ステージの電流定格・VRM の効率・ディレーティング。
+//   根拠のある値: 12V-2x6 などの規格値(gpuboard.js)・NVIDIA の公式のカード寸法(data/gpuofficial.js の gpuCardFE)と、その電力 ÷ 体積の実績の範囲(gpuphys.js の cardDensityRange)・JEDEC のメモリパッケージ寸法(14 × 12mm。GDDR6/6X/7 の 180 ボール)。
+// 電力配分: TGP(設計の電力の推定)= メモリ + ファン + その他 + GPU の電源回路への入力。GPU のダイの電力 = 入力 × VRM の効率。電流 = ダイの電力 ÷ コア電圧。1 相あたりの電流 ≤ ステージの定格 × ディレーティング。
+(function (root) {
+  'use strict';
+  const GBm = () => (root.SDS && root.SDS.model && root.SDS.model.gpuboard) || (typeof require !== 'undefined' ? require('./gpuboard.js') : null);
+  const PHY = () => (root.SDS && root.SDS.gpuphys) || (typeof require !== 'undefined' ? require('../sim/gpuphys.js') : null);
+  const MEM_W = { GDDR6: 2.5, GDDR6X: 3.5, GDDR7: 3.0 }; // メモリ 1 チップの電力 [W]。仮置き
+  const FAN_W = 2.5; const MISC_W = 8; // ファン 1 基・その他(基板の制御・LED・I/O)[W]。仮置き
+  const VRM_DEF = { stageA: 50, vcore: 1.0, eff: 0.9 }; const DERATE = 0.8; // 電源ステージの定格 [A]・コア電圧 [V]・効率・ディレーティング。仮置き
+  const SLOT_MM = 20.32; const PCB_MAX_H = 111.15; // スロット厚(PCI 規格)・フルハイトカードの基板の最大高さ [mm](PCIe CEM 規格)
+  const CHIP_MM = [14, 12]; // GDDR の 180 ボールのパッケージ [mm](JEDEC)
+  const KINDS = { axial: '軸流ファン(オープンエア)', blower: 'ブロワー', liquid: '液冷(ラジエーターは別体)' };
+  const SLOTS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 5];
+  const fail = (error) => ({ ok: false, error });
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const round = (x, d) => { const k = Math.pow(10, d == null ? 2 : d); return Math.round(x * k) / k; };
+
+  // 電力配分。chips = メモリのチップ数、powerW = 設計の電力(TGP の推定)。null なら出せない
+  function breakdown(b, design, ev) {
+    const GB = GBm(); const ch = Math.max(1, Math.round(design.busBits / 32)); const chips = ch * (b.clamshell ? 2 : 1);
+    const tgp = ev && ev.powerW ? ev.powerW : null; if (tgp == null) return null;
+    const mem = chips * (MEM_W[b.memType] || 0); const fan = (b.cooler ? b.cooler.fans : 0) * FAN_W; const misc = MISC_W;
+    const core = tgp - mem - fan - misc; const eff = b.vrm ? b.vrm.eff : VRM_DEF.eff;
+    const die = core > 0 ? core * eff : 0; const vcore = b.vrm ? b.vrm.vcore : VRM_DEF.vcore; const amps = die / vcore;
+    return { tgp, mem, fan, misc, core, vrmLoss: core > 0 ? core - die : 0, die, amps, chips, valid: core > 0, GB: !!GB };
+  }
+  // 既定のボード(冷却器・VRM)。baseId に公式のカード寸法があればそれ、なければ電力から。VRM の相数は電流に足りる最小
+  function defaults(design, ev, b, data) {
+    const fe = design.baseId && data && data.gpuCardFE ? data.gpuCardFE[design.baseId] : null; const tgp = ev && ev.powerW ? ev.powerW : 150;
+    const cooler = fe ? { kind: 'axial', slots: fe[2], lengthMm: fe[0], widthMm: fe[1], fans: 2, official: true }
+      : { kind: 'axial', slots: tgp > 350 ? 3 : 2, lengthMm: tgp > 250 ? 304 : 244, widthMm: tgp > 250 ? 137 : 112, fans: tgp > 250 ? 3 : 2, official: false };
+    const vrm = { phases: 1, stageA: VRM_DEF.stageA, vcore: VRM_DEF.vcore, eff: VRM_DEF.eff, derived: true };
+    const tmp = Object.assign({}, b, { cooler, vrm }); const bd = breakdown(tmp, design, ev);
+    vrm.phases = bd && bd.valid ? Math.max(1, Math.ceil(bd.amps / (vrm.stageA * DERATE))) : 8;
+    return { cooler, vrm };
+  }
+  const SPEC = { 'vrm.phases': [1, 40, true], 'vrm.stageA': [20, 120, false], 'vrm.vcore': [0.5, 1.5, false], 'vrm.eff': [0.8, 0.97, false], 'cooler.slots': null, 'cooler.lengthMm': [100, 400, false], 'cooler.widthMm': [80, 160, false], 'cooler.fans': [0, 6, true] };
+  // 1 項目を変える(新しいボードを返す)
+  function setField(b, key, value) {
+    if (!(key in SPEC)) return fail(`「${key}」は変えられません`);
+    const n = clone(b); const [grp, k] = key.split('.'); if (!n[grp]) return fail('このボードには ' + grp + ' がありません');
+    if (key === 'cooler.slots') { const v = +value; if (!SLOTS.includes(v)) return fail('スロット数は ' + SLOTS.join(' / ') + ' のどれかです'); n.cooler.slots = v; n.cooler.official = false; return { ok: true, board: n }; }
+    const [lo, hi, int] = SPEC[key]; const v = +value; if (!isFinite(v) || v < lo || v > hi || (int && !Number.isInteger(v))) return fail(`${key} は ${lo}〜${hi}${int ? ' の整数' : ' の数'}にしてください`);
+    n[grp][k] = v; if (grp === 'vrm') n.vrm.derived = false; if (grp === 'cooler' && k !== 'fans') n.cooler.official = false; return { ok: true, board: n };
+  }
+  function setKind(b, kind) { if (!KINDS[kind]) return fail('冷却器の種類が不正です'); const n = clone(b); n.cooler.kind = kind; n.cooler.official = false; return { ok: true, board: n }; }
+  // 保存・読み込み: vrm・cooler を検査。無ければ null(呼び出し側が既定を入れる)
+  function sanitize(o) {
+    const out = {};
+    if (o && o.vrm != null) { const v = o.vrm; const r = { phases: +v.phases, stageA: +v.stageA, vcore: +v.vcore, eff: +v.eff, derived: false };
+      if (!Number.isInteger(r.phases) || r.phases < 1 || r.phases > 40 || !(r.stageA >= 20 && r.stageA <= 120) || !(r.vcore >= 0.5 && r.vcore <= 1.5) || !(r.eff >= 0.8 && r.eff <= 0.97)) return fail('電源回路(VRM)の値が不正です'); out.vrm = r; }
+    if (o && o.cooler != null) { const c = o.cooler; const r = { kind: c.kind, slots: +c.slots, lengthMm: +c.lengthMm, widthMm: +c.widthMm, fans: +c.fans, official: false };
+      if (!KINDS[r.kind] || !SLOTS.includes(r.slots) || !(r.lengthMm >= 100 && r.lengthMm <= 400) || !(r.widthMm >= 80 && r.widthMm <= 160) || !Number.isInteger(r.fans) || r.fans < 0 || r.fans > 6) return fail('冷却器の値が不正です'); out.cooler = r; }
+    return { ok: true, parts: out };
+  }
+  // 評価。b = ボード(vrm・cooler つき)、design・ev は gpudesign の設計と評価
+  function evaluate(b, design, ev) {
+    if (!b || !b.vrm || !b.cooler) return fail('ボードに電源回路・冷却器の設定がありません');
+    const w = []; const bd = breakdown(b, design, ev); const P = PHY(); const c = b.cooler;
+    const vol = c.lengthMm * c.widthMm * c.slots * SLOT_MM / 1000;
+    let vrm = null;
+    if (!bd) w.push('電力が推定できないので、電力配分と電源回路は評価できません');
+    else if (!bd.valid) w.push(`電力 ${Math.round(bd.tgp)}W に対し、メモリ ${Math.round(bd.mem)}W・ファン ${Math.round(bd.fan)}W・その他 ${bd.misc}W で配分が足りません(GPU への入力が 0 以下)。メモリ・ファンを減らしてください`);
+    else {
+      const per = bd.amps / b.vrm.phases; const lim = b.vrm.stageA * DERATE; const util = per / lim;
+      vrm = { phases: b.vrm.phases, ampsTotal: bd.amps, perPhaseA: per, limitA: lim, util, level: util > 1 ? 'ng' : util > 0.9 ? 'tight' : 'ok', neededPhases: Math.ceil(bd.amps / lim), lossW: bd.vrmLoss };
+      if (vrm.level === 'ng') w.push(`1 相あたり ${per.toFixed(0)}A がステージの定格 ${b.vrm.stageA}A × ${DERATE}(= ${lim.toFixed(0)}A)を超えます。相数を ${vrm.neededPhases} 以上にしてください`);
+      else if (vrm.level === 'tight') w.push(`1 相あたり ${per.toFixed(0)}A は上限 ${lim.toFixed(0)}A の 90% を超え、余裕がありません`);
+    }
+    // 冷却器: 体積あたりの電力を、NVIDIA の公式のリファレンスカードの実績の範囲と比べる(軸流ファンだけ。ブロワー・液冷は実績データなし)
+    let cool = { volCm3: vol, kind: c.kind, slots: c.slots, official: !!c.official, density: null, range: null, level: 'unknown' };
+    const tgp = ev && ev.powerW ? ev.powerW : null; const fe = (root.SDS_DATA || {}).gpuCardFE; const gp = (root.SDS_DATA || {}).gpus;
+    if (tgp && P && fe && gp && c.kind === 'axial') {
+      const r = P.cardDensityRange(gp, fe); if (r) { cool.range = r; cool.density = tgp / vol; cool.level = cool.density > r.max * 1.1 ? 'ng' : cool.density > r.max ? 'tight' : 'ok'; }
+      if (cool.level === 'ng') w.push(`電力密度 ${cool.density.toFixed(2)} W/cm³ は、公式のリファレンスカードの最大 ${r.max.toFixed(2)}(RTX 5090 FE)を 10% 以上超えます。冷却器が小さすぎる可能性が高い`);
+      else if (cool.level === 'tight') w.push(`電力密度 ${cool.density.toFixed(2)} W/cm³ は、公式のリファレンスカードの最大 ${r.max.toFixed(2)}(RTX 5090 FE)をわずかに超えます`);
+    } else if (c.kind !== 'axial') w.push(KINDS[c.kind] + 'は、体積あたりの電力の実績データがないので、冷却器の大きさの評価はしません');
+    if (c.fans === 0 && c.kind === 'axial') w.push('軸流ファンの冷却器でファンが 0 基です');
+    return { ok: true, breakdown: bd, vrm, cooler: cool, warnings: w };
+  }
+
+  // ---- ボードの模式図(概念図。位置関係は一般的なカードの並び〔GPU ダイを中心にメモリを周囲・電源回路と補助電源を端に〕に倣った推定)----
+  // die = { w, h }(mm。GD.floorplan の寸法)。返り値: { widthMm, heightMm, blocks[{id,kind,label,x,y,w,h}], fans[{cx,cy,r}], overflow, note }
+  function layout(b, design, die) {
+    const c = b.cooler; const L = Math.max(100, c.lengthMm - 20); const Hh = Math.min(c.widthMm, PCB_MAX_H); const blocks = []; const gap = 1.5;
+    const dw = die ? die.w : 18; const dh = die ? die.h : 16; const dx = L * 0.3; const dy = (Hh - dh) / 2;
+    blocks.push({ id: 'gpu', kind: 'gpu', label: 'GPU ダイ', x: dx, y: dy, w: dw, h: dh });
+    // PCIe エッジ(下辺の左寄り。長さ 89mm は x16 の端子部)
+    const lanes = b.pcieLanes || 16; const pcieW = Math.min(89, 6 + lanes * 5.5);
+    blocks.push({ id: 'pcie', kind: 'pcie', label: 'PCIe x' + lanes, x: 10, y: Hh - 4, w: pcieW, h: 4 });
+    // メモリチップ: 周囲に環状に並べる(左列 → 上行 → 下行 → 右列 → 外側の環)
+    const ch = Math.max(1, Math.round(design.busBits / 32)); const chips = ch * (b.clamshell ? 2 : 1); const cw = CHIP_MM[0]; const chh = CHIP_MM[1]; const onFront = b.clamshell ? Math.ceil(chips / 2) : chips;
+    const slots = [];
+    for (let ring = 0; ring < 3; ring++) {
+      const o = ring * (Math.max(cw, chh) + gap); const left = dx - gap - cw - o; const right = dx + dw + gap + o; const top = dy - gap - chh - o; const bot = dy + dh + gap + o;
+      const nV = Math.max(0, Math.floor((dh + 2 * o + gap) / (chh + gap))); const nH = Math.max(0, Math.floor((dw + 2 * o + gap) / (cw + gap)));
+      for (let i = 0; i < nV; i++) slots.push([left, dy - o + i * (chh + gap)]);
+      for (let i = 0; i < nH; i++) slots.push([dx - o + i * (cw + gap), top]);
+      for (let i = 0; i < nH; i++) slots.push([dx - o + i * (cw + gap), bot]);
+      for (let i = 0; i < nV; i++) slots.push([right, dy - o + i * (chh + gap)]);
+    }
+    let placed = 0; let memRight = dx + dw;
+    for (const [x, y] of slots) { if (placed >= onFront) break; if (x < 2 || y < 2 || x + cw > L - 2 || y + chh > Hh - 6) continue; blocks.push({ id: 'mem' + placed, kind: 'mem', label: (b.memType || 'GDDR') + ' ' + b.chipGB + 'GB', x, y, w: cw, h: chh }); memRight = Math.max(memRight, x + cw); placed++; }
+    // 電源回路: 右側に相数ぶんのステージ(8 × 8mm)を格子に
+    const ph = b.vrm.phases; const sw = 8; const perRow = Math.max(1, Math.min(8, Math.ceil(ph / 2))); const vx0 = Math.max(memRight + 6, L * 0.62);
+    let vp = 0; for (let i = 0; i < ph; i++) { const col = i % perRow; const rowi = Math.floor(i / perRow); const x = vx0 + col * (sw + gap); const y = 4 + rowi * (sw + gap); if (x + sw > L - 28 || y + sw > Hh - 22) continue; blocks.push({ id: 'vrm' + i, kind: 'vrm', label: '電源ステージ', x, y, w: sw, h: sw }); vp++; }
+    // 補助電源コネクタ(右上の端)
+    const conns = []; for (let i = 0; i < (b.conn.pin6 | 0); i++) conns.push(['6 ピン', 15, 11]); for (let i = 0; i < (b.conn.pin8 | 0); i++) conns.push(['8 ピン', 20, 11]); for (let i = 0; i < (b.conn.v12 | 0); i++) conns.push(['12V-2x6', 22, 11]);
+    let cy0 = 4; let cn = 0; conns.forEach(([nm, w2, h2]) => { if (cy0 + h2 > Hh - 6) return; blocks.push({ id: 'conn' + cn++, kind: 'conn', label: nm, x: L - w2 - 2, y: cy0, w: w2, h: h2 }); cy0 += h2 + gap; });
+    // ファン: カードの長さに等分して円(基板の上に重ねる冷却器)
+    const fans = []; const nf = c.kind === 'liquid' ? 0 : c.fans; if (nf > 0) { const r = Math.min(Hh * 0.42, (c.lengthMm / nf) / 2 * 0.92); for (let i = 0; i < nf; i++) fans.push({ cx: 12 + (L - 14) / nf * (i + 0.5), cy: Hh / 2, r }); }
+    return { widthMm: L, heightMm: Hh, blocks, fans, overflow: { mem: onFront - placed, vrm: ph - vp }, memOnFront: onFront, memPlaced: placed, vrmPlaced: vp,
+      note: '写真ではなく、設計のパラメータから描いた概念図です(GPU を中心にメモリを周囲、電源ステージを右、補助電源を右端、PCIe を下辺に配置。ブロックの位置は実物と違います。メモリは 14 × 12mm・電源ステージは 8mm 角の仮の大きさ)' + (b.clamshell ? '。クラムシェルは裏面に同数のチップを載せるので、図は表面だけ' : '') };
+  }
+
+  const api = { MEM_W, FAN_W, MISC_W, VRM_DEF, DERATE, KINDS, SLOTS, CHIP_MM, PCB_MAX_H, breakdown, defaults, setField, setKind, sanitize, evaluate, layout };
+  root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.gpucard = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
