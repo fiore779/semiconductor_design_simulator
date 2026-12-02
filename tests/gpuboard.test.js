@@ -106,7 +106,7 @@ test('ボードの既定: 冷却器は公式の FE 寸法(あれば)・電源回
   const { d, ev, b } = mk('nv-rtx4090');
   assert.ok(b.cooler.official && b.cooler.lengthMm === 304 && b.cooler.widthMm === 137 && b.cooler.slots === 3 && b.cooler.kind === 'axial');
   const bd = GC.breakdown(b, d, ev); assert.ok(bd.valid); assert.ok(Math.abs(bd.mem + bd.fan + bd.misc + bd.core - bd.tgp) < 1e-9, '配分の合計 = TGP'); assert.ok(Math.abs(bd.die - bd.core * b.vrm.eff) < 1e-9 && Math.abs(bd.amps - bd.die / b.vrm.vcore) < 1e-9);
-  assert.strictEqual(bd.chips, 12); assert.ok(Math.abs(bd.mem - 12 * GC.MEM_W.GDDR6X) < 1e-9);
+  assert.strictEqual(bd.chips, 12); assert.ok(Math.abs(bd.mem - 12 * GC.memChipW('GDDR6X', d.rateGbps)) < 1e-9); assert.ok(Math.abs(GC.memChipW('GDDR6', 14) - 2) < 0.01, '基準: GDDR6 14Gbps で 1 チップ約 2W'); assert.ok(GC.memChipW('GDDR6X', 21) < GC.memChipW('GDDR6', 21) && GC.memChipW('GDDR7', 21) < GC.memChipW('GDDR6X', 21) && GC.memChipW('GDDR6', 20) > GC.memChipW('GDDR6', 14), '種別の比・速度で増える'); assert.deepStrictEqual(GC.STAGES.map((x) => x.A), [50, 70]);
   const e = GC.evaluate(b, d, ev); assert.ok(e.ok && e.vrm.level !== 'ng'); assert.strictEqual(b.vrm.phases, e.vrm.neededPhases, '既定の相数 = 必要な最小'); assert.ok(e.vrm.util > 0.5 && e.vrm.util <= 1);
   // FE 寸法がない SKU は電力から
   const r = mk('amd-rx7800xt'); assert.ok(!r.b.cooler.official && r.b.cooler.slots >= 2);
@@ -133,7 +133,7 @@ test('冷却器: 体積が小さすぎると電力密度の警告。ブロワー
   assert.ok(GC.evaluate(GB.setField(b, 'cooler.fans', 0).board, d, ev).warnings.some((t) => /ファンが 0 基/.test(t)));
   const hot = mk('nv-rtx4090'); const noMem = GB.setField(hot.b, 'cooler.fans', 6).board; // 電力配分が足りない極端な例は valid:false を返す(メモリ・ファンが TGP を超える)
   const tiny = mk('nv-rtx3050'); const hugeMem = Object.assign({}, tiny.b, { memType: 'GDDR6X', clamshell: true, cooler: Object.assign({}, tiny.b.cooler, { fans: 6 }) });
-  const bd = GC.breakdown(hugeMem, Object.assign({}, tiny.d, { busBits: 512 }), tiny.ev); assert.ok(bd && !bd.valid); assert.ok(GC.evaluate(hugeMem, Object.assign({}, tiny.d, { busBits: 512 }), tiny.ev).warnings.some((t) => /配分が足りません/.test(t)));
+  const bd = GC.breakdown(hugeMem, Object.assign({}, tiny.d, { busBits: 1024 }), tiny.ev); assert.ok(bd && !bd.valid); assert.ok(GC.evaluate(hugeMem, Object.assign({}, tiny.d, { busBits: 1024 }), tiny.ev).warnings.some((t) => /配分が足りません/.test(t)));
 });
 
 test('ボードの模式図: ブロックは基板の内側で重ならない。メモリはチップ数ぶん、電源ステージは相数ぶん、補助電源はコネクタ数ぶん。ファンは本数ぶん', () => {

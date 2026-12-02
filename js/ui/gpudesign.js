@@ -129,7 +129,7 @@
       const GC = root.SDS.model.gpucard; const nf = (key, label, val, step) => { const id = 'gc-' + key.replace('.', '-'); const i = h('input', { type: 'number', id, step: String(step), value: String(val), class: 'gd-in' }); i.addEventListener('change', () => setBoard(key, i.value, label + ' を ' + i.value + ' に')); return fld(label, i, id); };
       const sf = (key, id, label, optsArr, cur, set) => { const sl = h('select', { id }, optsArr.map(([v, t]) => h('option', { value: String(v), text: t }))); sl.value = String(cur); sl.addEventListener('change', () => set(sl.value)); return fld(label, sl, id); };
       const vr = board.vrm; const cc = board.cooler;
-      const vrmBox = h('div', null, h('h4', { text: '電源回路(VRM)' }), nf('vrm.phases', '相数', vr.phases, 1), nf('vrm.stageA', 'ステージの定格 A', vr.stageA, 5), nf('vrm.vcore', 'コア電圧 V', vr.vcore, 0.05), nf('vrm.eff', '効率(0〜1)', vr.eff, 0.01), h('p', { class: 'small', text: '定格・電圧・効率は仮置きです(公開データなし)。相数の既定は電流に足りる最小。' }));
+      const vrmBox = h('div', null, h('h4', { text: '電源回路(VRM)' }), nf('vrm.phases', '相数', vr.phases, 1), sf('vrm.stageA', 'gc-stage', 'ステージ品種', GC.STAGES.map((x) => [x.A, x.A + 'A: ' + x.name]).concat(GC.STAGES.some((x) => x.A === vr.stageA) ? [] : [[vr.stageA, vr.stageA + 'A(指定値)']]), vr.stageA, (v) => setBoard('vrm.stageA', v, 'ステージを ' + v + 'A に')), nf('vrm.stageA', 'ステージの定格 A', vr.stageA, 5), nf('vrm.vcore', 'コア電圧 V', vr.vcore, 0.05), nf('vrm.eff', '効率(0〜1)', vr.eff, 0.01), h('p', { class: 'small', text: 'ステージの定格は代表品種のデータシートの値(50A: onsemi NCP302150・70A: Infineon TDA21472)。コア電圧・効率は仮置きです(公開データなし)。相数の既定は電流に足りる最小。' }));
       const coolBox = h('div', null, h('h4', { text: '冷却器' }), sf('cooler.kind', 'gc-kind', '種類', Object.keys(GC.KINDS).map((k) => [k, GC.KINDS[k]]), cc.kind, (v) => setBoard('cooler.kind', v, '冷却器を ' + GC.KINDS[v] + ' に')), sf('cooler.slots', 'gc-slots', 'スロット数', GC.SLOTS.map((v) => [v, v + ' スロット']), cc.slots, (v) => setBoard('cooler.slots', v, 'スロット数を ' + v + ' に')), nf('cooler.lengthMm', '長さ mm', cc.lengthMm, 1), nf('cooler.widthMm', '幅 mm', cc.widthMm, 1), nf('cooler.fans', 'ファン数', cc.fans, 1), h('p', { class: 'small', text: cc.official ? '寸法は NVIDIA の公式のリファレンスカード(FE)の値です。' : '寸法は電力からの既定です(公式の FE 寸法なし)。' }));
       boardCtl.appendChild(vrmBox); boardCtl.appendChild(coolBox);
       if (locked) [...boardCtl.querySelectorAll('select,input')].forEach((e) => { e.disabled = true; });
@@ -147,7 +147,7 @@
         boardOut.appendChild(h('h4', { text: '電力配分(TGP の内訳)' }));
         boardOut.appendChild(h('table', { class: 'gd-table', id: 'gc-power' },
           h('tr', null, h('td', { text: 'TGP(推定)' }), h('th', { text: wf(bd.tgp) }), h('td', { text: '' })),
-          h('tr', null, h('td', { text: 'メモリ' }), h('th', { text: wf(bd.mem) }), h('td', { text: `${bd.chips} チップ × ${GC.MEM_W[board.memType]}W(仮置き)` })),
+          h('tr', null, h('td', { text: 'メモリ' }), h('th', { text: wf(bd.mem) }), h('td', { text: `${bd.chips} チップ × ${fmt(GC.memChipW(board.memType, design.rateGbps), 1)}W(${board.memType} ${fmt(design.rateGbps, 1)}Gbps・推定)` })),
           h('tr', null, h('td', { text: 'ファン' }), h('th', { text: wf(bd.fan) }), h('td', { text: `${board.cooler.fans} 基 × ${GC.FAN_W}W(仮置き)` })),
           h('tr', null, h('td', { text: 'その他' }), h('th', { text: wf(bd.misc) }), h('td', { text: '基板の制御・LED・I/O(仮置き)' })),
           h('tr', null, h('td', { text: 'GPU への入力' }), h('th', { text: bd.valid ? wf(bd.core) : '不足' }), h('td', { text: bd.valid ? `VRM 損失 ${fmt(bd.vrmLoss, 0)}W → ダイ ${fmt(bd.die, 0)}W` : '' })),

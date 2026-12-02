@@ -1,15 +1,19 @@
 // dGPU のボード全体の設計(段階 2: 電源回路・冷却器・電力配分・ボードの模式図)。設計書 2026-12-01。UI に依存しない純関数。
 // js/model/gpuboard.js のボード(メモリ・補助電源・PCIe)に、電源回路(VRM)と冷却器を足す。board.vrm / board.cooler。
-// **この中の定数は多くが「仮置き」**(公開データがなく、一般的な値を置いた。画面に仮置きと出す): メモリ 1 チップの電力・ファン 1 基の電力・その他の電力・電源ステージの電流定格・VRM の効率・ディレーティング。
+// **この中の定数は多くが「仮置き」**(公開データがなく、一般的な値を置いた。画面に仮置きと出す): ファン 1 基の電力・その他の電力・コア電圧・VRM の効率・ディレーティング。メモリ 1 チップの電力は「ビットあたり energy × 転送速度」(基準は igorsLAB の大まかな推定。種別の比は公表の主張)、電源ステージの定格は代表品種のデータシートの値(50A・70A)。
 //   根拠のある値: 12V-2x6 などの規格値(gpuboard.js)・NVIDIA の公式のカード寸法(data/gpuofficial.js の gpuCardFE)と、その電力 ÷ 体積の実績の範囲(gpuphys.js の cardDensityRange)・JEDEC のメモリパッケージ寸法(14 × 12mm。GDDR6/6X/7 の 180 ボール)。
 // 電力配分: TGP(設計の電力の推定)= メモリ + ファン + その他 + GPU の電源回路への入力。GPU のダイの電力 = 入力 × VRM の効率。電流 = ダイの電力 ÷ コア電圧。1 相あたりの電流 ≤ ステージの定格 × ディレーティング。
 (function (root) {
   'use strict';
   const GBm = () => (root.SDS && root.SDS.model && root.SDS.model.gpuboard) || (typeof require !== 'undefined' ? require('./gpuboard.js') : null);
   const PHY = () => (root.SDS && root.SDS.gpuphys) || (typeof require !== 'undefined' ? require('../sim/gpuphys.js') : null);
-  const MEM_W = { GDDR6: 2.5, GDDR6X: 3.5, GDDR7: 3.0 }; // メモリ 1 チップの電力 [W]。仮置き
+  // メモリ 1 チップの電力 = ビットあたりの energy × 転送速度 × 32 ピン。**基準は igorsLAB の「GDDR6 は 1 チップ約 2W」(14Gbps 級。大まかな推定で、Micron のデータシートの値ではない)から求めた 4.46 pJ/bit**(2W ÷ (14Gbps × 32))。
+  //   種別ごとの比は公表の主張: GDDR6X は GDDR6 より 1 ビットあたり約 15% 少ない(Wikipedia)・GDDR7 は GDDR6 より約 20% 効率が良い(Samsung の発表)。いずれも推定で、速度が上がれば電力は増える(掲示板の見積もりでは GDDR6 20Gbps で 1 チップ 4.8W という高めの値もある)。
+  const MEM_PJ = { GDDR6: 4.46, GDDR6X: 3.79, GDDR7: 3.57 };
+  const memChipW = (type, rateGbps) => (MEM_PJ[type] || 0) * rateGbps * 32 / 1000;
   const FAN_W = 2.5; const MISC_W = 8; // ファン 1 基・その他(基板の制御・LED・I/O)[W]。仮置き
-  const VRM_DEF = { stageA: 50, vcore: 1.0, eff: 0.9 }; const DERATE = 0.8; // 電源ステージの定格 [A]・コア電圧 [V]・効率・ディレーティング。仮置き
+  const VRM_DEF = { stageA: 50, vcore: 1.0, eff: 0.9 }; const DERATE = 0.8; // 電源ステージの定格 [A]・コア電圧 [V]・効率・ディレーティング。**定格 50A・70A の代表品種は下の STAGES(データシートの値)**。コア電圧・効率・ディレーティングは仮置き
+  const STAGES = [{ id: 'ncp302150', name: 'onsemi NCP302150', A: 50, src: 'onsemi のデータシート(50A 級。12V 入力・1.0V 出力の効率曲線あり)' }, { id: 'tda21472', name: 'Infineon TDA21472', A: 70, src: 'Infineon のデータシート(出力電流 70A・入力 4.25〜16V・最大 1.5MHz。サーバーの CPU コア向けで GPU・メモリにも使える)' }];
   const SLOT_MM = 20.32; const PCB_MAX_H = 111.15; // スロット厚(PCI 規格)・フルハイトカードの基板の最大高さ [mm](PCIe CEM 規格)
   const CHIP_MM = [14, 12]; // GDDR の 180 ボールのパッケージ [mm](JEDEC)
   const KINDS = { axial: '軸流ファン(オープンエア)', blower: 'ブロワー', liquid: '液冷(ラジエーターは別体)' };
@@ -22,7 +26,7 @@
   function breakdown(b, design, ev) {
     const GB = GBm(); const ch = Math.max(1, Math.round(design.busBits / 32)); const chips = ch * (b.clamshell ? 2 : 1);
     const tgp = ev && ev.powerW ? ev.powerW : null; if (tgp == null) return null;
-    const mem = chips * (MEM_W[b.memType] || 0); const fan = (b.cooler ? b.cooler.fans : 0) * FAN_W; const misc = MISC_W;
+    const mem = chips * memChipW(b.memType, design.rateGbps); const fan = (b.cooler ? b.cooler.fans : 0) * FAN_W; const misc = MISC_W;
     const core = tgp - mem - fan - misc; const eff = b.vrm ? b.vrm.eff : VRM_DEF.eff;
     const die = core > 0 ? core * eff : 0; const vcore = b.vrm ? b.vrm.vcore : VRM_DEF.vcore; const amps = die / vcore;
     return { tgp, mem, fan, misc, core, vrmLoss: core > 0 ? core - die : 0, die, amps, chips, valid: core > 0, GB: !!GB };
@@ -116,7 +120,7 @@
       note: '写真ではなく、設計のパラメータから描いた概念図です(GPU を中心にメモリを周囲、電源ステージを右、補助電源を右端、PCIe を下辺に配置。ブロックの位置は実物と違います。メモリは 14 × 12mm・電源ステージは 8mm 角の仮の大きさ)' + (b.clamshell ? '。クラムシェルは裏面に同数のチップを載せるので、図は表面だけ' : '') };
   }
 
-  const api = { MEM_W, FAN_W, MISC_W, VRM_DEF, DERATE, KINDS, SLOTS, CHIP_MM, PCB_MAX_H, breakdown, defaults, setField, setKind, sanitize, evaluate, layout };
+  const api = { MEM_PJ, memChipW, STAGES, FAN_W, MISC_W, VRM_DEF, DERATE, KINDS, SLOTS, CHIP_MM, PCB_MAX_H, breakdown, defaults, setField, setKind, sanitize, evaluate, layout };
   root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.gpucard = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
