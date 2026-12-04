@@ -16,6 +16,18 @@
   const STAGES = [{ id: 'ncp302150', name: 'onsemi NCP302150', A: 50, src: 'onsemi のデータシート(50A 級。12V 入力・1.0V 出力の効率曲線あり)' }, { id: 'tda21472', name: 'Infineon TDA21472', A: 70, src: 'Infineon のデータシート(出力電流 70A・入力 4.25〜16V・最大 1.5MHz。サーバーの CPU コア向けで GPU・メモリにも使える)' }];
   const SLOT_MM = 20.32; const PCB_MAX_H = 111.15; // スロット厚(PCI 規格)・フルハイトカードの基板の最大高さ [mm](PCIe CEM 規格)
   const CHIP_MM = [14, 12]; // GDDR の 180 ボールのパッケージ [mm](JEDEC)
+  // 電源ステージの効率曲線: **onsemi NCP302150 のデータシート(2026-12-04 にダウンロードして確認。Figure 5「Efficiency - 12 V Input, 1.0 V Output」。VIN 12V・VCC 5V・VOUT 1V・インダクタ 250nH・25℃・自然対流)のグラフから読み取った値**(誤差 ±0.5% 程度)。
+  //   出力電流 [A] → 効率 [%]。スイッチング周波数 500・800・1000kHz の 3 本。**電源ステージだけの効率**(インダクタ・コンデンサ・基板の損失は含まない)。50A 級のステージの実測で、70A の TDA21472 の曲線は取得できていない(ダウンロードが完了しなかった)ので曲線は 50A のときだけ。
+  //   読み取り結果: 500kHz は 15A 付近で最大 92.2%・40A で 86%。ステージの定格の 80%(40A)では 84〜86% まで下がる。
+  const STAGE_EFF = { 500: [[5, 89.5], [10, 92.0], [15, 92.2], [20, 91.8], [25, 90.8], [30, 89.4], [35, 87.8], [40, 86.0]], 800: [[5, 87.5], [10, 90.2], [15, 90.5], [20, 90.0], [25, 88.8], [30, 87.6], [35, 85.8], [40, 84.0]], 1000: [[5, 86.0], [10, 88.8], [15, 89.3], [20, 88.7], [25, 87.6], [30, 86.2], [35, 84.5], [40, 82.6]] };
+  const FSW = [500, 800, 1000];
+  // ステージの定格 stageA・周波数 fsw[kHz]・1 相あたりの電流 amps[A] → 効率(0〜1)。データのない定格・範囲外の周波数は null。電流はデータの範囲(5〜40A)の端で止める
+  function stageEff(stageA, fsw, amps) {
+    if (stageA !== 50 || !STAGE_EFF[fsw] || !(amps >= 0)) return null;
+    const p = STAGE_EFF[fsw]; if (amps <= p[0][0]) return p[0][1] / 100; if (amps >= p[p.length - 1][0]) return p[p.length - 1][1] / 100;
+    for (let i = 1; i < p.length; i++) if (amps <= p[i][0]) { const t = (amps - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); return (p[i - 1][1] + t * (p[i][1] - p[i - 1][1])) / 100; }
+    return null;
+  }
   const KINDS = { axial: '軸流ファン(オープンエア)', blower: 'ブロワー', liquid: '液冷(ラジエーターは別体)' };
   const SLOTS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 5];
   const fail = (error) => ({ ok: false, error });
@@ -24,28 +36,36 @@
 
   // 電力配分。chips = メモリのチップ数、powerW = 設計の電力(TGP の推定)。null なら出せない
   function breakdown(b, design, ev) {
-    const GB = GBm(); const ch = Math.max(1, Math.round(design.busBits / 32)); const chips = ch * (b.clamshell ? 2 : 1);
+    const ch = Math.max(1, Math.round(design.busBits / 32)); const chips = ch * (b.clamshell ? 2 : 1);
     const tgp = ev && ev.powerW ? ev.powerW : null; if (tgp == null) return null;
     const mem = chips * memChipW(b.memType, design.rateGbps); const fan = (b.cooler ? b.cooler.fans : 0) * FAN_W; const misc = MISC_W;
-    const core = tgp - mem - fan - misc; const eff = b.vrm ? b.vrm.eff : VRM_DEF.eff;
-    const die = core > 0 ? core * eff : 0; const vcore = b.vrm ? b.vrm.vcore : VRM_DEF.vcore; const amps = die / vcore;
-    return { tgp, mem, fan, misc, core, vrmLoss: core > 0 ? core - die : 0, die, amps, chips, valid: core > 0, GB: !!GB };
+    const core = tgp - mem - fan - misc; const v = b.vrm || VRM_DEF; const vcore = v.vcore; let eff = v.eff; let curve = false;
+    // 効率曲線(50A のステージ)を使うとき: 効率は 1 相あたりの電流で決まり、電流は効率で決まるので、固定点反復(収束は速い)
+    if (v.curve && b.vrm && stageEff(v.stageA, v.fsw, 10) != null && core > 0) { curve = true; eff = v.eff; for (let i = 0; i < 12; i++) { const amps0 = core * eff / vcore / v.phases; const e2 = stageEff(v.stageA, v.fsw, amps0); if (Math.abs(e2 - eff) < 1e-6) { eff = e2; break; } eff = e2; } }
+    const die = core > 0 ? core * eff : 0; const amps = die / vcore;
+    return { tgp, mem, fan, misc, core, vrmLoss: core > 0 ? core - die : 0, die, amps, chips, valid: core > 0, eff, curve };
+  }
+  // 1 相あたりの電流が定格 × ディレーティング以下になる最小の相数(1〜40)。電力が足りない・40 でも足りないなら null
+  function minPhases(b, design, ev) {
+    for (let ph = 1; ph <= 40; ph++) { const t = Object.assign({}, b, { vrm: Object.assign({}, b.vrm, { phases: ph }) }); const bd = breakdown(t, design, ev); if (!bd || !bd.valid) return null; if (bd.amps / ph <= t.vrm.stageA * DERATE) return ph; }
+    return null;
   }
   // 既定のボード(冷却器・VRM)。baseId に公式のカード寸法があればそれ、なければ電力から。VRM の相数は電流に足りる最小
   function defaults(design, ev, b, data) {
     const fe = design.baseId && data && data.gpuCardFE ? data.gpuCardFE[design.baseId] : null; const tgp = ev && ev.powerW ? ev.powerW : 150;
     const cooler = fe ? { kind: 'axial', slots: fe[2], lengthMm: fe[0], widthMm: fe[1], fans: 2, official: true }
       : { kind: 'axial', slots: tgp > 350 ? 3 : 2, lengthMm: tgp > 250 ? 304 : 244, widthMm: tgp > 250 ? 137 : 112, fans: tgp > 250 ? 3 : 2, official: false };
-    const vrm = { phases: 1, stageA: VRM_DEF.stageA, vcore: VRM_DEF.vcore, eff: VRM_DEF.eff, derived: true };
-    const tmp = Object.assign({}, b, { cooler, vrm }); const bd = breakdown(tmp, design, ev);
-    vrm.phases = bd && bd.valid ? Math.max(1, Math.ceil(bd.amps / (vrm.stageA * DERATE))) : 8;
+    const vrm = { phases: 1, stageA: VRM_DEF.stageA, vcore: VRM_DEF.vcore, eff: VRM_DEF.eff, curve: true, fsw: 800, derived: true };
+    vrm.phases = minPhases(Object.assign({}, b, { cooler, vrm }), design, ev) || 8;
     return { cooler, vrm };
   }
-  const SPEC = { 'vrm.phases': [1, 40, true], 'vrm.stageA': [20, 120, false], 'vrm.vcore': [0.5, 1.5, false], 'vrm.eff': [0.8, 0.97, false], 'cooler.slots': null, 'cooler.lengthMm': [100, 400, false], 'cooler.widthMm': [80, 160, false], 'cooler.fans': [0, 6, true] };
+  const SPEC = { 'vrm.fsw': null, 'vrm.curve': null, 'vrm.phases': [1, 40, true], 'vrm.stageA': [20, 120, false], 'vrm.vcore': [0.5, 1.5, false], 'vrm.eff': [0.8, 0.97, false], 'cooler.slots': null, 'cooler.lengthMm': [100, 400, false], 'cooler.widthMm': [80, 160, false], 'cooler.fans': [0, 6, true] };
   // 1 項目を変える(新しいボードを返す)
   function setField(b, key, value) {
     if (!(key in SPEC)) return fail(`「${key}」は変えられません`);
     const n = clone(b); const [grp, k] = key.split('.'); if (!n[grp]) return fail('このボードには ' + grp + ' がありません');
+    if (key === 'vrm.fsw') { const v = +value; if (!FSW.includes(v)) return fail('スイッチング周波数は ' + FSW.join(' / ') + ' kHz のどれかです'); n.vrm.fsw = v; n.vrm.derived = false; return { ok: true, board: n }; }
+    if (key === 'vrm.curve') { n.vrm.curve = !!(value === true || value === 'true' || value === 1 || value === '1'); n.vrm.derived = false; return { ok: true, board: n }; }
     if (key === 'cooler.slots') { const v = +value; if (!SLOTS.includes(v)) return fail('スロット数は ' + SLOTS.join(' / ') + ' のどれかです'); n.cooler.slots = v; n.cooler.official = false; return { ok: true, board: n }; }
     const [lo, hi, int] = SPEC[key]; const v = +value; if (!isFinite(v) || v < lo || v > hi || (int && !Number.isInteger(v))) return fail(`${key} は ${lo}〜${hi}${int ? ' の整数' : ' の数'}にしてください`);
     n[grp][k] = v; if (grp === 'vrm') n.vrm.derived = false; if (grp === 'cooler' && k !== 'fans') n.cooler.official = false; return { ok: true, board: n };
@@ -54,7 +74,8 @@
   // 保存・読み込み: vrm・cooler を検査。無ければ null(呼び出し側が既定を入れる)
   function sanitize(o) {
     const out = {};
-    if (o && o.vrm != null) { const v = o.vrm; const r = { phases: +v.phases, stageA: +v.stageA, vcore: +v.vcore, eff: +v.eff, derived: false };
+    if (o && o.vrm != null) { const v = o.vrm; const r = { phases: +v.phases, stageA: +v.stageA, vcore: +v.vcore, eff: +v.eff, curve: v.curve == null ? false : !!v.curve, fsw: v.fsw == null ? 800 : +v.fsw, derived: false };
+      if (!FSW.includes(r.fsw)) return fail('スイッチング周波数が不正です');
       if (!Number.isInteger(r.phases) || r.phases < 1 || r.phases > 40 || !(r.stageA >= 20 && r.stageA <= 120) || !(r.vcore >= 0.5 && r.vcore <= 1.5) || !(r.eff >= 0.8 && r.eff <= 0.97)) return fail('電源回路(VRM)の値が不正です'); out.vrm = r; }
     if (o && o.cooler != null) { const c = o.cooler; const r = { kind: c.kind, slots: +c.slots, lengthMm: +c.lengthMm, widthMm: +c.widthMm, fans: +c.fans, official: false };
       if (!KINDS[r.kind] || !SLOTS.includes(r.slots) || !(r.lengthMm >= 100 && r.lengthMm <= 400) || !(r.widthMm >= 80 && r.widthMm <= 160) || !Number.isInteger(r.fans) || r.fans < 0 || r.fans > 6) return fail('冷却器の値が不正です'); out.cooler = r; }
@@ -70,7 +91,7 @@
     else if (!bd.valid) w.push(`電力 ${Math.round(bd.tgp)}W に対し、メモリ ${Math.round(bd.mem)}W・ファン ${Math.round(bd.fan)}W・その他 ${bd.misc}W で配分が足りません(GPU への入力が 0 以下)。メモリ・ファンを減らしてください`);
     else {
       const per = bd.amps / b.vrm.phases; const lim = b.vrm.stageA * DERATE; const util = per / lim;
-      vrm = { phases: b.vrm.phases, ampsTotal: bd.amps, perPhaseA: per, limitA: lim, util, level: util > 1 ? 'ng' : util > 0.9 ? 'tight' : 'ok', neededPhases: Math.ceil(bd.amps / lim), lossW: bd.vrmLoss };
+      vrm = { phases: b.vrm.phases, ampsTotal: bd.amps, perPhaseA: per, limitA: lim, util, level: util > 1 ? 'ng' : util > 0.9 ? 'tight' : 'ok', neededPhases: minPhases(b, design, ev) || Math.ceil(bd.amps / lim), lossW: bd.vrmLoss, eff: bd.eff, curve: bd.curve };
       if (vrm.level === 'ng') w.push(`1 相あたり ${per.toFixed(0)}A がステージの定格 ${b.vrm.stageA}A × ${DERATE}(= ${lim.toFixed(0)}A)を超えます。相数を ${vrm.neededPhases} 以上にしてください`);
       else if (vrm.level === 'tight') w.push(`1 相あたり ${per.toFixed(0)}A は上限 ${lim.toFixed(0)}A の 90% を超え、余裕がありません`);
     }
@@ -120,7 +141,7 @@
       note: '写真ではなく、設計のパラメータから描いた概念図です(GPU を中心にメモリを周囲、電源ステージを右、補助電源を右端、PCIe を下辺に配置。ブロックの位置は実物と違います。メモリは 14 × 12mm・電源ステージは 8mm 角の仮の大きさ)' + (b.clamshell ? '。クラムシェルは裏面に同数のチップを載せるので、図は表面だけ' : '') };
   }
 
-  const api = { MEM_PJ, memChipW, STAGES, FAN_W, MISC_W, VRM_DEF, DERATE, KINDS, SLOTS, CHIP_MM, PCB_MAX_H, breakdown, defaults, setField, setKind, sanitize, evaluate, layout };
+  const api = { STAGE_EFF, FSW, stageEff, minPhases, MEM_PJ, memChipW, STAGES, FAN_W, MISC_W, VRM_DEF, DERATE, KINDS, SLOTS, CHIP_MM, PCB_MAX_H, breakdown, defaults, setField, setKind, sanitize, evaluate, layout };
   root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.gpucard = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -105,7 +105,7 @@ const mk = (id) => { const d = GD.create({ mode: 'reproduce', base: id }, all).d
 test('ボードの既定: 冷却器は公式の FE 寸法(あれば)・電源回路は電流に足りる最小の相数。電力配分は TGP に一致', () => {
   const { d, ev, b } = mk('nv-rtx4090');
   assert.ok(b.cooler.official && b.cooler.lengthMm === 304 && b.cooler.widthMm === 137 && b.cooler.slots === 3 && b.cooler.kind === 'axial');
-  const bd = GC.breakdown(b, d, ev); assert.ok(bd.valid); assert.ok(Math.abs(bd.mem + bd.fan + bd.misc + bd.core - bd.tgp) < 1e-9, '配分の合計 = TGP'); assert.ok(Math.abs(bd.die - bd.core * b.vrm.eff) < 1e-9 && Math.abs(bd.amps - bd.die / b.vrm.vcore) < 1e-9);
+  const bd = GC.breakdown(b, d, ev); assert.ok(bd.valid); assert.ok(Math.abs(bd.mem + bd.fan + bd.misc + bd.core - bd.tgp) < 1e-9, '配分の合計 = TGP'); assert.ok(Math.abs(bd.die - bd.core * bd.eff) < 1e-9 && Math.abs(bd.amps - bd.die / b.vrm.vcore) < 1e-9); assert.ok(bd.curve && bd.eff > 0.84 && bd.eff < 0.93, '50A のステージは曲線の効率: ' + bd.eff);
   assert.strictEqual(bd.chips, 12); assert.ok(Math.abs(bd.mem - 12 * GC.memChipW('GDDR6X', d.rateGbps)) < 1e-9); assert.ok(Math.abs(GC.memChipW('GDDR6', 14) - 2) < 0.01, '基準: GDDR6 14Gbps で 1 チップ約 2W'); assert.ok(GC.memChipW('GDDR6X', 21) < GC.memChipW('GDDR6', 21) && GC.memChipW('GDDR7', 21) < GC.memChipW('GDDR6X', 21) && GC.memChipW('GDDR6', 20) > GC.memChipW('GDDR6', 14), '種別の比・速度で増える'); assert.deepStrictEqual(GC.STAGES.map((x) => x.A), [50, 70]);
   const e = GC.evaluate(b, d, ev); assert.ok(e.ok && e.vrm.level !== 'ng'); assert.strictEqual(b.vrm.phases, e.vrm.neededPhases, '既定の相数 = 必要な最小'); assert.ok(e.vrm.util > 0.5 && e.vrm.util <= 1);
   // FE 寸法がない SKU は電力から
@@ -118,8 +118,13 @@ test('電源回路: 相数を減らすと 1 相あたりの電流が増え、定
   const { d, ev, b } = mk('nv-rtx4070');
   const one = GB.setField(b, 'vrm.phases', 1).board; const e1 = GC.evaluate(one, d, ev); assert.strictEqual(e1.vrm.level, 'ng'); assert.ok(e1.warnings.some((t) => /相数を/.test(t)));
   assert.ok(e1.vrm.perPhaseA > GC.evaluate(b, d, ev).vrm.perPhaseA);
-  const big = GB.setField(b, 'vrm.stageA', 120).board; assert.ok(GC.evaluate(big, d, ev).vrm.perPhaseA === GC.evaluate(b, d, ev).vrm.perPhaseA && GC.evaluate(big, d, ev).vrm.util < GC.evaluate(b, d, ev).vrm.util);
-  assert.ok(GC.evaluate(GB.setField(b, 'vrm.eff', 0.85).board, d, ev).vrm.lossW > GC.evaluate(b, d, ev).vrm.lossW, '効率が低いと損失が増える');
+  const flat = GB.setField(b, 'vrm.curve', false).board; // 固定の効率(曲線なし)
+  const big = GB.setField(flat, 'vrm.stageA', 120).board; assert.ok(GC.evaluate(big, d, ev).vrm.perPhaseA === GC.evaluate(flat, d, ev).vrm.perPhaseA && GC.evaluate(big, d, ev).vrm.util < GC.evaluate(flat, d, ev).vrm.util);
+  assert.ok(GC.evaluate(GB.setField(flat, 'vrm.eff', 0.85).board, d, ev).vrm.lossW > GC.evaluate(flat, d, ev).vrm.lossW, '効率が低いと損失が増える');
+  // 曲線: 電流が増える(相数を減らす)と効率が下がり、周波数が高いと下がる。50A 以外は曲線を使わない
+  const lo = GC.evaluate(GB.setField(b, 'vrm.phases', Math.max(1, b.vrm.phases - 3)).board, d, ev); const hi = GC.evaluate(b, d, ev); assert.ok(lo.vrm.eff < hi.vrm.eff && lo.vrm.perPhaseA > hi.vrm.perPhaseA);
+  assert.ok(GC.evaluate(GB.setField(b, 'vrm.fsw', 500).board, d, ev).vrm.eff > GC.evaluate(GB.setField(b, 'vrm.fsw', 1000).board, d, ev).vrm.eff);
+  assert.strictEqual(GC.evaluate(GB.setField(b, 'vrm.stageA', 70).board, d, ev).vrm.curve, false); assert.ok(!GB.setField(b, 'vrm.fsw', 700).ok);
   ['vrm.phases:0', 'vrm.phases:2.5', 'vrm.stageA:5', 'vrm.vcore:9', 'vrm.eff:1', 'cooler.fans:9', 'cooler.lengthMm:10', 'cooler.slots:7', 'cooler.zzz:1'].forEach((kv) => { const [k, v] = kv.split(':'); assert.ok(!GB.setField(b, k, v).ok, kv); });
   assert.ok(!GB.setField(b, 'cooler.kind', 'x').ok && GB.setField(b, 'cooler.kind', 'blower').ok);
   // ファンを増やすと GPU への電力配分が減る(TGP の中でファンが電力を使う)
@@ -152,4 +157,15 @@ test('ボードの保存: vrm・cooler つきで書き出し→読み込みが�
   const { d, ev, b } = mk('nv-rtx4070'); const text = GD.serializeFile(d, b); const r = GD.parseFile(text); assert.ok(r.ok); assert.deepStrictEqual(r.board.vrm, Object.assign({}, b.vrm, { derived: false })); assert.deepStrictEqual(r.board.cooler, Object.assign({}, b.cooler, { official: false }));
   const bad = JSON.parse(text); bad.board.vrm.phases = 0; assert.ok(!GD.parseFile(JSON.stringify(bad)).ok); const bad2 = JSON.parse(text); bad2.board.cooler.kind = 'x'; assert.ok(!GD.parseFile(JSON.stringify(bad2)).ok);
   const old = JSON.parse(text); delete old.board.vrm; delete old.board.cooler; const ro = GD.parseFile(JSON.stringify(old)); assert.ok(ro.ok && ro.board.vrm === undefined, '古いファイルは vrm なしで読める(画面側が既定を入れる)');
+});
+
+test('電源ステージの効率曲線(onsemi NCP302150 のデータシートの Figure 5): 読み取り値の補間・範囲・形', () => {
+  // 500kHz は 15A 付近で最大 92.2%・40A で 86%(データシートのグラフ)
+  assert.ok(Math.abs(GC.stageEff(50, 500, 15) - 0.922) < 1e-9 && Math.abs(GC.stageEff(50, 500, 40) - 0.86) < 1e-9);
+  assert.ok(Math.abs(GC.stageEff(50, 500, 12.5) - (0.92 + 0.5 * 0.002)) < 1e-9, '補間');
+  assert.strictEqual(GC.stageEff(50, 500, 100), 0.86, '範囲外は端の値'); assert.strictEqual(GC.stageEff(50, 500, 1), 0.895);
+  assert.strictEqual(GC.stageEff(70, 500, 20), null, '70A は曲線なし'); assert.strictEqual(GC.stageEff(50, 700, 20), null);
+  // 各周波数: 最大は 10〜20A のどこか・40A では最大より下がる・周波数が高いほど全電流で効率が低い
+  GC.FSW.forEach((f) => { const pts = GC.STAGE_EFF[f]; const mx = Math.max(...pts.map((x) => x[1])); const at = pts.find((x) => x[1] === mx)[0]; assert.ok(at >= 10 && at <= 20, f); assert.ok(pts[pts.length - 1][1] < mx - 5, f + ' の 40A'); pts.forEach((x, i) => { if (i > 0) assert.ok(x[0] > pts[i - 1][0]); }); });
+  for (let i = 0; i < 8; i++) { assert.ok(GC.STAGE_EFF[500][i][1] > GC.STAGE_EFF[800][i][1] && GC.STAGE_EFF[800][i][1] > GC.STAGE_EFF[1000][i][1]); }
 });
