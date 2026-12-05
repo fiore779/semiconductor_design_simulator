@@ -3,7 +3,8 @@
 //   Stream Processors・Boost Frequency・Max Memory Size・Memory Interface・Memory Speed・Typical Board Power)。Intel = Arc B580 の製品仕様ページ(Xe コア 20・グラフィックスクロック 2670MHz・12GB GDDR6 192bit 456GB/s・TBP 190W・PCIe 4.0 x8)。
 //   一致の基準: シェーダー数・バス幅・帯域〔転送速度 × バス幅〕は完全一致、ブーストクロックは NVIDIA が 0.01GHz 刻みなので 5MHz 以内、TGP/TBP は完全一致。
 //   結果: 一致しなかったのは RX 6500 XT の TBP(Wikipedia 107W → 公式 113W)と RX 9060 XT の TBP(150W → 16GB 版の公式 160W)の 2 件で、data/gpus.js を公式の値に直した。RTX 4060 Ti の TGP は公式が「165 または 160」(16GB 版と 8GB 版)で、行は 160 のまま。
-//   未照合: Intel Arc A580・A750・A770・B570(公式ページの URL を特定できなかった。Wikipedia のまま。[二次])。NVIDIA・AMD の Wikipedia 由来の値は、照合の範囲では公式と一致している。
+//   【2026-12-05 追記】Intel Arc A770 の製品仕様ページ(intel.com/content/www/us/en/products/sku/229151/)で Xe コア 32(= 4096 シェーダー)・256bit・560GB/s(16GB 版)・TBP 225W が一致。**クロックは定義の違い**: Intel の「Graphics Clock」は 2100MHz で、本データの 2400MHz は Intel が TFLOPS(19.7)の計算に使うピーク値(Wikipedia もこの値)。B580 の 2670MHz は Intel の Graphics Clock と同じ。性能モデルは Alchemist をこのピーク値で当てているので変えない。
+//   未照合: Intel Arc A580・A750・B570(公式ページの URL を特定できなかった。Wikipedia のまま。[二次])。A750・A580 は発表時の資料で Xe コア 28・24・帯域 512GB/s が一致しているが、公式の製品ページではない。NVIDIA・AMD の Wikipedia 由来の値は、照合の範囲では公式と一致している。
 // 公式にしかないデータ: tmaxC = NVIDIA の「Maximum GPU Temperature」(GPU の最大温度。サーマルスロットリングの目安。[公表])、conn = NVIDIA の「Required Power Connectors」の 8 ピンの本数(12V-2x6 の代替案は別記)、
 //   pcie = Intel の仕様ページ(B580 は PCIe 4.0 x8)。
 (function (root) {
@@ -17,7 +18,7 @@
   };
   // 公式と照合できた SKU(値が一致したもの)。Intel の A 系・B570 は未照合
   const verified = Object.keys(official).filter((k) => official[k].src !== 'intel').concat(['intel-arc-b580'])
-    .concat(['amd-rx6500xt', 'amd-rx6600', 'amd-rx6600xt', 'amd-rx6650xt', 'amd-rx6700xt', 'amd-rx6750xt', 'amd-rx6800', 'amd-rx6800xt', 'amd-rx6900xt', 'amd-rx6950xt', 'amd-rx7600', 'amd-rx7600xt', 'amd-rx7700xt', 'amd-rx7800xt', 'amd-rx7900gre', 'amd-rx7900xt', 'amd-rx7900xtx', 'amd-rx9060', 'amd-rx9060xt', 'amd-rx9070gre', 'amd-rx9070', 'amd-rx9070xt']);
+    .concat(['intel-arc-a770', 'amd-rx6500xt', 'amd-rx6600', 'amd-rx6600xt', 'amd-rx6650xt', 'amd-rx6700xt', 'amd-rx6750xt', 'amd-rx6800', 'amd-rx6800xt', 'amd-rx6900xt', 'amd-rx6950xt', 'amd-rx7600', 'amd-rx7600xt', 'amd-rx7700xt', 'amd-rx7800xt', 'amd-rx7900gre', 'amd-rx7900xt', 'amd-rx7900xtx', 'amd-rx9060', 'amd-rx9060xt', 'amd-rx9070gre', 'amd-rx9070', 'amd-rx9070xt']);
   // NVIDIA の公式のカード寸法(Founders Edition / リファレンス。GeForce 比較ページの「Card Dimensions」。2026-12-01 取得。[公表])。長さ・幅(mm)・スロット数。AIB(ボードパートナー)製は「メーカーによって異なる」ので入れない。
   //   RTX 5070 Ti・5060 Ti・5060・5050・4070 Ti SUPER・4070 Ti・4060 と RTX 3060・3050 は FE の寸法の記載がない。スロット 1 つの厚さは 20.32mm(PCI の規格)。
   const card = {

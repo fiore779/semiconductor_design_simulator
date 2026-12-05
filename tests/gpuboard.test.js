@@ -74,8 +74,8 @@ test('GPU 設計ファイル: 書き出し→読み込みで設計とボード�
 test('公式との照合データ: 全 id が実在し、NVIDIA の公式コネクタで電力が供給できる(スロット 75W + 8 ピン 150W)。ボードの既定は公式のコネクタ・Tj は公表の最大温度', () => {
   const O = SD.gpuOfficial; const ids = new Set(SD.gpus.map((g) => g.id));
   Object.keys(O).forEach((k) => assert.ok(ids.has(k), k)); SD.gpuVerified.forEach((k) => assert.ok(ids.has(k), k));
-  assert.strictEqual(SD.gpuVerified.length, 48); assert.strictEqual(new Set(SD.gpuVerified).size, 48);
-  ['intel-arc-a580', 'intel-arc-a750', 'intel-arc-a770', 'intel-arc-b570'].forEach((k) => assert.ok(!SD.gpuVerified.includes(k), k + ' は未照合'));
+  assert.strictEqual(SD.gpuVerified.length, 49); assert.strictEqual(new Set(SD.gpuVerified).size, 49);
+  ['intel-arc-a580', 'intel-arc-a750', 'intel-arc-b570'].forEach((k) => assert.ok(!SD.gpuVerified.includes(k), k + ' は未照合')); assert.ok(SD.gpuVerified.includes('intel-arc-a770'));
   SD.gpus.filter((g) => O[g.id] && O[g.id].conn).forEach((g) => { const o = O[g.id]; const cap = GB.SLOT_W + 150 * o.conn.pin8; assert.ok(cap >= g.tgpW, g.id + ' ' + cap + ' < ' + g.tgpW); assert.ok(o.tmaxC >= 85 && o.tmaxC <= 93, g.id); });
   assert.strictEqual(O['nv-rtx5090'].conn.pin8, 4); assert.strictEqual(O['nv-rtx4060'].conn.pin8, 1); assert.deepStrictEqual(O['intel-arc-b580'].pcie, { gen: 4, lanes: 8 });
   // 公式と照合して直した TGP
