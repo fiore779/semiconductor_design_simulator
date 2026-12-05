@@ -55,7 +55,13 @@
     const all = allData(); const g0 = all.find((x) => x.id === sel.id); if (!g0) return null;
     const e = estimate(all, sel.id, sel.over);
     const usePub = (!e || e.predicted == null) && g0.openclScore > 0; // 推定モデルのない GPU(Apple・Adreno・Mali など)は公開値を GPU の値に使う
-    return { id: g0.id, usePub, name: (sel.label ? sel.label + '(設計)' : g0.name) + (usePub ? '(推定モデルなし。公開値を使用)' : '') + (sel.auto ? (sel.over && sel.over.boostMHz ? '(この CPU 内蔵。クロックはこの SKU の値' : '(この CPU 内蔵') + (sel.over && sel.over.bwGBs ? '・メモリ帯域はこの CPU のメモリ構成の ' + sel.over.bwGBs.toFixed(1) + ' GB/s' : '') + ')' : sel.over ? '(仕様を変更)' : ''), pred: usePub ? g0.openclScore : e ? e.predicted : null, pub: g0.openclScore, kind: g0.kind || 'dgpu' };
+    // システム全体用の電力・面積(dGPU のみ。iGPU は CPU に含まれる)。設計から入れた枠は設計の評価の値、プリセットは公表の TGP とダイの公表面積
+    let powerW = null; let areaMm2 = null; let powerSrc = null; const Dd = root.SDS_DATA || {};
+    if (g0.kind !== 'igpu') {
+      if (sel.eval) { powerW = sel.eval.powerW; areaMm2 = sel.eval.areaMm2; powerSrc = '設計の推定'; }
+      else { powerW = g0.tgpW || null; powerSrc = powerW ? '公表の TGP' : null; const die = (Dd.gpudies || []).find((x) => x.id === (Dd.gpuSkuDie || {})[g0.id]); areaMm2 = die ? die.areaMm2 : null; }
+    }
+    return { powerW, areaMm2, powerSrc, id: g0.id, usePub, name: (sel.label ? sel.label + '(設計)' : g0.name) + (usePub ? '(推定モデルなし。公開値を使用)' : '') + (sel.auto ? (sel.over && sel.over.boostMHz ? '(この CPU 内蔵。クロックはこの SKU の値' : '(この CPU 内蔵') + (sel.over && sel.over.bwGBs ? '・メモリ帯域はこの CPU のメモリ構成の ' + sel.over.bwGBs.toFixed(1) + ' GB/s' : '') + ')' : sel.over ? '(仕様を変更)' : ''), pred: usePub ? g0.openclScore : e ? e.predicted : null, pub: g0.openclScore, kind: g0.kind || 'dgpu' };
   }
   // 設計した GPU を総合スコアに使う(js/ui/gpudesign.js から)。id は同じ世代・区分の代表行、over は設計のシェーダー数・クロック・帯域
   function setSlot(kind, sel) { slots[kind === 'igpu' ? 'igpu' : 'dgpu'] = sel; }

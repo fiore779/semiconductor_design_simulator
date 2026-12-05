@@ -563,6 +563,12 @@
   $('m-export').addEventListener('click', openExport);
   $('m-gpu').addEventListener('click', () => { if (S.ui.gpupanel) S.ui.gpupanel.openGpuPanel(); });
   // 総合スコア用: 今の設計の ST・MT。sharedL3MB が数なら、L3 をその容量にして再評価(CPU と GPU でキャッシュを共有するときは半分の容量を渡す)
+  // システム全体用の CPU の電力(公表のピーク → なければ本ツールの推定〔確度:低〕)と面積(ダイの合計)
+  function cpuPowerArea(ev) {
+    const pk = ev && ev.power && ev.power.published && ev.power.published.peak; const est = ev && ev.powerModel && ev.powerModel.ok && ev.powerModel.estW > 0 ? ev.powerModel.estW : null;
+    const powerW = pk && typeof pk.w === 'number' && pk.w > 0 ? pk.w : est; const powerSrc = pk && typeof pk.w === 'number' && pk.w > 0 ? '公表のピーク' : est ? '本ツールの推定(確度:低)' : null;
+    return { powerW, powerSrc, areaMm2: ev && ev.area && typeof ev.area.totalMm2 === 'number' ? ev.area.totalMm2 : null };
+  }
   function cpuScores(sharedL3MB) {
     if (!design || !lastEval) return { ok: false, reason: 'CPU の設計を先に読み込んでください(「CPU プリセット」)' };
     let ev = lastEval;
@@ -574,7 +580,7 @@
     const cfg = design.cfg || null; const b = lastEval;
     let memBwGBs = null;
     try { const M = S.sim.memory; const m = design.presetId && M ? M.evaluate({ id: design.presetId, cfg: { mem: design.cfg && design.cfg.mem } }) : null; if (m && m.active && m.bwGBs > 0) memBwGBs = m.bwGBs; } catch (e) { memBwGBs = null; }
-    return { ok: true, presetId: design.presetId || null, memBwGBs, name: design.name, st: st.score, mt: mt.score, stPub: b.st && typeof b.st.published === 'number' ? b.st.published : null, mtPub: b.mt && typeof b.mt.published === 'number' ? b.mt.published : null, l3MB: cfg && typeof cfg.l3MB === 'number' ? cfg.l3MB : null };
+    return { ok: true, presetId: design.presetId || null, memBwGBs, name: design.name, st: st.score, mt: mt.score, stPub: b.st && typeof b.st.published === 'number' ? b.st.published : null, mtPub: b.mt && typeof b.mt.published === 'number' ? b.mt.published : null, l3MB: cfg && typeof cfg.l3MB === 'number' ? cfg.l3MB : null, ...cpuPowerArea(b) };
   }
   if (S.ui.gpuws) S.ui.gpuws.onLeave = () => { renderButtons(); };
   $('m-gpudesign').addEventListener('click', () => { if (S.ui.gpuws) S.ui.gpuws.toggle(notify); });

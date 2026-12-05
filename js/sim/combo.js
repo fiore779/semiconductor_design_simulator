@@ -23,7 +23,20 @@
     if (!(typeof totalMB === 'number' && isFinite(totalMB) && totalMB >= 0)) return null;
     return shared ? { cpuMB: totalMB / 2, gpuMB: totalMB / 2 } : { cpuMB: totalMB, gpuMB: null };
   }
-  const api = { REF, cpuIndex, gpuIndex, combined, sharedSplit, clampW };
+  // システム全体(CPU + GPU)の電力・面積・性能/電力(設計書 2026-12-05)。cpu / gpu = { powerW, areaMm2, powerSrc }(null 可)。gpuKind = 'dgpu'(別カード。電力・面積は足す)| 'igpu'(CPU のパッケージに内蔵。電力・面積は CPU に含まれ、足さない)
+  //   dGPU の電力 = TGP(ボード全体の電力。設計の推定または公表値)。CPU の電力 = 公表のピーク(あれば)か本ツールの推定(確度:低)。**総電力は CPU のピークと GPU の TGP の単純な和**(同時に最大にはならないことが多いので上限の目安。電源容量の見積もりに使う)。
+  //   性能/電力 = 総合スコア ÷ 総電力(CPU 側の電力が推定のときは確度が低い)。面積は CPU のダイ(複数ダイの合計)+ dGPU のダイ。どちらかが null なら、その合計は null(部分的な合計は 'partial' に記録)。
+  function system(i) {
+    const cpu = i.cpu || {}; const gpu = i.gpu || {}; const igpu = i.gpuKind === 'igpu'; const notes = [];
+    const sum = (a, b, noteLabel) => { if (pos(a) && pos(b)) return a + b; if (pos(a) && igpu) return a; notes.push(noteLabel + 'の合計は片方が未取得のため出せません'); return null; };
+    const powerW = igpu ? (pos(cpu.powerW) ? cpu.powerW : null) : sum(cpu.powerW, gpu.powerW, '電力');
+    const areaMm2 = igpu ? (pos(cpu.areaMm2) ? cpu.areaMm2 : null) : sum(cpu.areaMm2, gpu.areaMm2, '面積');
+    if (igpu) notes.push('iGPU は CPU のパッケージに内蔵なので、電力・面積は CPU に含まれ、足しません');
+    if (cpu.powerSrc && /推定/.test(cpu.powerSrc)) notes.push('CPU の電力は本ツールの推定(確度:低)です');
+    const perfPerW = pos(i.combined) && pos(powerW) ? i.combined / powerW : null;
+    return { powerW, areaMm2, perfPerW, igpu, notes };
+  }
+  const api = { system, REF, cpuIndex, gpuIndex, combined, sharedSplit, clampW };
   if (typeof window !== 'undefined') { window.SDS = window.SDS || {}; window.SDS.combo = api; }
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

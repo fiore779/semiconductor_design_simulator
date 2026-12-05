@@ -129,3 +129,20 @@ test('ブランド別: 全 GPU が既知のブランドに入る', () => {
   assert.strictEqual(rows.find((r) => r.id === 'amd-780m').brand, 'AMD'); assert.strictEqual(rows.find((r) => r.id === 'intel-arc140v').brand, 'Intel'); assert.strictEqual(rows.find((r) => r.id === 'apple-m1-gpu').brand, 'Apple');
   assert.ok(rows.find((r) => r.id === 'apple-m1-gpu').noSpec);
 });
+
+test('システム全体: dGPU は電力・面積を足す・iGPU は CPU に含まれ足さない・片方が未取得なら合計は出さない・総合 ÷ 電力', () => {
+  const cpu = { powerW: 105, areaMm2: 130, powerSrc: '公表のピーク' };
+  const d = C.system({ cpu, gpu: { powerW: 115, areaMm2: 146 }, gpuKind: 'dgpu', combined: 1029 });
+  assert.strictEqual(d.powerW, 220); assert.strictEqual(d.areaMm2, 276); assert.ok(Math.abs(d.perfPerW - 1029 / 220) < 1e-12); assert.ok(!d.igpu);
+  const i = C.system({ cpu, gpu: { powerW: 50, areaMm2: 40 }, gpuKind: 'igpu', combined: 521 });
+  assert.strictEqual(i.powerW, 105); assert.strictEqual(i.areaMm2, 130); assert.ok(i.igpu && i.notes.some((t) => /足しません/.test(t)));
+  const m = C.system({ cpu: { powerW: null, areaMm2: 130 }, gpu: { powerW: 115, areaMm2: 146 }, gpuKind: 'dgpu', combined: 1000 });
+  assert.strictEqual(m.powerW, null); assert.strictEqual(m.perfPerW, null); assert.strictEqual(m.areaMm2, 276); assert.ok(m.notes.some((t) => /電力の合計は片方が未取得/.test(t)));
+  assert.ok(C.system({ cpu: { powerW: 65, powerSrc: '本ツールの推定(確度:低)' }, gpu: { powerW: 100 }, gpuKind: 'dgpu', combined: 1 }).notes.some((t) => /確度:低/.test(t)));
+  assert.strictEqual(C.system({ cpu, gpu: { powerW: 100, areaMm2: 100 }, gpuKind: 'dgpu', combined: null }).perfPerW, null);
+  // 実データ: 9700X(公表ピーク)+ RTX 4060 の GPU 側は TGP 115W・ダイ 146mm²(gpupanel の selectionInfo)
+  const GP = globalThis.SDS.ui.gpupanel; globalThis.SDS_DATA.gpudies = globalThis.SDS_DATA.gpudies || require('../data/gpudies.js').dies; globalThis.SDS_DATA.gpuSkuDie = globalThis.SDS_DATA.gpuSkuDie || require('../data/gpudies.js').skuDie;
+  const info = GP.selectionInfo({ id: 'nv-rtx4060' }); assert.strictEqual(info.powerW, 115); assert.strictEqual(info.areaMm2, 146); assert.strictEqual(info.powerSrc, '公表の TGP');
+  const des = GP.selectionInfo({ id: 'nv-rtx4060', label: '自作', over: { shaders: 4000 }, eval: { powerW: 140, areaMm2: 170 } }); assert.strictEqual(des.powerW, 140); assert.strictEqual(des.areaMm2, 170); assert.strictEqual(des.powerSrc, '設計の推定');
+  assert.strictEqual(GP.selectionInfo({ id: 'amd-780m' }).powerW, null, 'iGPU は電力・面積を持たない');
+});

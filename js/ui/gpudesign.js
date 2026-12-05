@@ -96,7 +96,7 @@
     const useB = h('button', { type: 'button', class: 'btn primary', id: 'gd-use', onclick: () => {
       if (!design) return; const ev = GD.evaluate(design, all); if (ev.predicted == null) { msg.textContent = '推定できないので、総合スコアには使えません'; return; }
       const rep = des.find((g) => g.uarch === design.uarch && (g.kind === 'igpu') === (design.cls === 'igpu')); if (!rep) { msg.textContent = '同じ世代・区分の代表 GPU がありません'; return; }
-      GPN.setSlot(design.cls, { id: rep.id, label: design.name, over: { shaders: ev.shaders, boostMHz: design.boostMHz, bwGBs: ev.bwGBs } });
+      GPN.setSlot(design.cls, { id: rep.id, label: design.name, over: { shaders: ev.shaders, boostMHz: design.boostMHz, bwGBs: ev.bwGBs }, eval: { powerW: ev.powerW, areaMm2: ev.area ? ev.area.areaMm2 : ev.baseArea && !ev.baseArea.soc ? ev.baseArea.areaMm2 : null } });
       msg.textContent = `「${design.name}」を ${design.cls === 'igpu' ? 'iGPU' : 'dGPU'} の枠に入れました(「総合スコア」で CPU と合わせます)`;
     } }, 'この設計を総合スコアに使う');
     const savedBox = h('div', { id: 'gd-saved' });

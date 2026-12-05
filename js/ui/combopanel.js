@@ -47,6 +47,15 @@
         h('tr', null, h('td', { text: 'CPU MT(Geekbench 7)' }), h('td', { text: fmt(c.mt) }), h('td', { text: fmt(base.mtPub) })),
         h('tr', null, h('td', { text: `GPU(${gpuInfo.name}。OpenCL)` }), h('td', { text: gpuInfo.usePub ? '(公開値を使用)' : fmt(gpuInfo.pred) }), h('td', { text: fmt(gpuInfo.pub) })),
         h('tr', null, h('th', { text: `総合スコア(${GP.slotLabel(r.slot)})` }), h('th', { text: fmt(r.est) }), h('th', { text: fmt(r.pub) }))));
+      // システム全体(電力・面積・性能/電力)
+      const sy = CB.system({ cpu: { powerW: base.powerW, areaMm2: base.areaMm2, powerSrc: base.powerSrc }, gpu: { powerW: gpuInfo.powerW, areaMm2: gpuInfo.areaMm2 }, gpuKind: r.slot, combined: r.est });
+      out.appendChild(h('h4', { text: 'システム全体(CPU + GPU)' }));
+      out.appendChild(h('table', { class: 'small', id: 'cb-sys', style: 'border-collapse:collapse' },
+        h('tr', null, h('th', { text: '' }), h('th', { text: 'CPU' }), h('th', { text: 'GPU' }), h('th', { text: '合計' })),
+        h('tr', null, h('td', { text: '電力' }), h('td', { text: base.powerW ? fmt(base.powerW) + ' W(' + base.powerSrc + ')' : '—' }), h('td', { text: r.slot === 'igpu' ? '(CPU に含む)' : gpuInfo.powerW ? fmt(gpuInfo.powerW) + ' W(' + gpuInfo.powerSrc + ')' : '—' }), h('th', { text: sy.powerW ? fmt(sy.powerW) + ' W' : '—' })),
+        h('tr', null, h('td', { text: 'ダイ面積' }), h('td', { text: base.areaMm2 ? fmt(base.areaMm2) + ' mm²' : '—' }), h('td', { text: r.slot === 'igpu' ? '(CPU に含む)' : gpuInfo.areaMm2 ? fmt(gpuInfo.areaMm2) + ' mm²' : '—' }), h('th', { text: sy.areaMm2 ? fmt(sy.areaMm2) + ' mm²' : '—' })),
+        h('tr', null, h('td', { text: '総合 ÷ 電力' }), h('td', { text: '' }), h('td', { text: '' }), h('th', { text: sy.perfPerW ? sy.perfPerW.toFixed(2) + ' 点/W' : '—' }))));
+      out.appendChild(h('p', { class: 'small', text: '総電力は CPU のピークと dGPU の TGP の単純な和で、同時に最大になるとは限らない上限の目安です(電源容量の見積もり用)。' + (sy.notes.length ? ' ' + sy.notes.join('。') + '。' : '') }));
       out.appendChild(h('p', { text: r.diffPct == null ? '公開値ベースの総合は、CPU の公開値と GPU の公開値がそろわないので出せません。' : `公開値ベースの総合との差: ${r.diffPct >= 0 ? '+' : ''}${r.diffPct.toFixed(1)}%` }));
       if (r.shared && r.split) out.appendChild(h('p', { class: 'small', text: `キャッシュ共有: 共有容量 ${fmt(mb, 1)} MB を半分ずつ。CPU は L3 ${fmt(r.split.cpuMB, 1)} MB で再評価(共有なしの CPU: ST ${fmt(base.st)}・MT ${fmt(base.mt)})。GPU 側は ${fmt(r.split.gpuMB, 1)} MB だが、GPU のモデルにキャッシュ容量の項がなく、GPU スコアには反映していない。` }));
     };
