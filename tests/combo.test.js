@@ -146,3 +146,18 @@ test('システム全体: dGPU は電力・面積を足す・iGPU は CPU に含
   const des = GP.selectionInfo({ id: 'nv-rtx4060', label: '自作', over: { shaders: 4000 }, eval: { powerW: 140, areaMm2: 170 } }); assert.strictEqual(des.powerW, 140); assert.strictEqual(des.areaMm2, 170); assert.strictEqual(des.powerSrc, '設計の推定');
   assert.strictEqual(GP.selectionInfo({ id: 'amd-780m' }).powerW, null, 'iGPU は電力・面積を持たない');
 });
+
+test('電源容量の目安: 合計 × 1.3 と NVIDIA 公式の推奨システム電力の大きい方を、市販の容量に切り上げる。公式データは 25 SKU', () => {
+  const O = globalThis.SDS_DATA.gpuOfficial || require('../data/gpuofficial.js').official;
+  const withReq = Object.keys(O).filter((k) => O[k].reqSysW); assert.strictEqual(withReq.length, 25);
+  assert.strictEqual(O['nv-rtx4090'].reqSysW, 850); assert.strictEqual(O['nv-rtx5090'].reqSysW, 1000); assert.strictEqual(O['nv-rtx3050'].reqSysW, 550);
+  // 公式の推奨は TGP より大きい(CPU 等を見込む)
+  const G = globalThis.SDS_DATA.gpus; withReq.forEach((k) => assert.ok(O[k].reqSysW > G.find((g) => g.id === k).tgpW, k));
+  const a = C.system({ cpu: { powerW: 88 }, gpu: { powerW: 446 }, gpuKind: 'dgpu', combined: 1, reqSysW: 850 });
+  assert.ok(Math.abs(a.psu.marginW - 534 * 1.3) < 1e-9); assert.strictEqual(a.psu.needW, 850); assert.strictEqual(a.psu.sizeW, 850); assert.strictEqual(a.psu.basis, 'nvidia');
+  const b = C.system({ cpu: { powerW: 253 }, gpu: { powerW: 575 }, gpuKind: 'dgpu', combined: 1, reqSysW: 1000 });
+  assert.ok(b.psu.marginW > 1000 && b.psu.sizeW === 1200 && b.psu.basis === 'margin', JSON.stringify(b.psu));
+  const c = C.system({ cpu: { powerW: 65 }, gpu: { powerW: 115 }, gpuKind: 'dgpu', combined: 1 }); assert.strictEqual(c.psu.recommendedW, null); assert.strictEqual(c.psu.sizeW, 450);
+  assert.strictEqual(C.system({ cpu: { powerW: 60000 }, gpu: { powerW: 100 }, gpuKind: 'dgpu', combined: 1 }).psu.sizeW, null, '最大の容量を超える');
+  assert.strictEqual(C.system({ cpu: {}, gpu: {}, gpuKind: 'dgpu', combined: 1 }).psu, null);
+});

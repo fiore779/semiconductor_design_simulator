@@ -5,15 +5,15 @@
 //   結果: 一致しなかったのは RX 6500 XT の TBP(Wikipedia 107W → 公式 113W)と RX 9060 XT の TBP(150W → 16GB 版の公式 160W)の 2 件で、data/gpus.js を公式の値に直した。RTX 4060 Ti の TGP は公式が「165 または 160」(16GB 版と 8GB 版)で、行は 160 のまま。
 //   【2026-12-05 追記】Intel Arc A770 の製品仕様ページ(intel.com/content/www/us/en/products/sku/229151/)で Xe コア 32(= 4096 シェーダー)・256bit・560GB/s(16GB 版)・TBP 225W が一致。**クロックは定義の違い**: Intel の「Graphics Clock」は 2100MHz で、本データの 2400MHz は Intel が TFLOPS(19.7)の計算に使うピーク値(Wikipedia もこの値)。B580 の 2670MHz は Intel の Graphics Clock と同じ。性能モデルは Alchemist をこのピーク値で当てているので変えない。
 //   未照合: Intel Arc A580・A750・B570(公式ページの URL を特定できなかった。Wikipedia のまま。[二次])。A750・A580 は発表時の資料で Xe コア 28・24・帯域 512GB/s が一致しているが、公式の製品ページではない。NVIDIA・AMD の Wikipedia 由来の値は、照合の範囲では公式と一致している。
-// 公式にしかないデータ: tmaxC = NVIDIA の「Maximum GPU Temperature」(GPU の最大温度。サーマルスロットリングの目安。[公表])、conn = NVIDIA の「Required Power Connectors」の 8 ピンの本数(12V-2x6 の代替案は別記)、
+// 公式にしかないデータ(2026-12-06 追記: reqSysW = NVIDIA の「Required System Power (W)」= その GPU を載せるシステムに必要な電源の目安。想定する CPU・構成は公表されていない。RTX 3050 6GB は 300W だが本データにない): tmaxC = NVIDIA の「Maximum GPU Temperature」(GPU の最大温度。サーマルスロットリングの目安。[公表])、conn = NVIDIA の「Required Power Connectors」の 8 ピンの本数(12V-2x6 の代替案は別記)、
 //   pcie = Intel の仕様ページ(B580 は PCIe 4.0 x8)。
 (function (root) {
   'use strict';
-  const nv = (tmaxC, pin8) => ({ src: 'nvidia', tmaxC, conn: { pin6: 0, pin8, v12: 0 } });
+  const nv = (tmaxC, pin8, reqSysW) => ({ src: 'nvidia', tmaxC, conn: { pin6: 0, pin8, v12: 0 }, reqSysW });
   const official = {
-    'nv-rtx3050': nv(93, 1), 'nv-rtx3060': nv(93, 1), 'nv-rtx3060ti': nv(93, 1), 'nv-rtx3070': nv(93, 1), 'nv-rtx3070ti': nv(93, 2), 'nv-rtx3080': nv(93, 2), 'nv-rtx3080ti': nv(93, 2), 'nv-rtx3090': nv(93, 2), 'nv-rtx3090ti': nv(92, 3),
-    'nv-rtx4060': nv(90, 1), 'nv-rtx4060ti': nv(90, 1), 'nv-rtx4070': nv(90, 2), 'nv-rtx4070s': nv(90, 2), 'nv-rtx4070ti': nv(90, 2), 'nv-rtx4070tis': nv(90, 2), 'nv-rtx4080': nv(90, 3), 'nv-rtx4080s': nv(90, 3), 'nv-rtx4090': nv(90, 3),
-    'nv-rtx5050': nv(87, 1), 'nv-rtx5060': nv(89, 1), 'nv-rtx5060ti': nv(87, 1), 'nv-rtx5070': nv(85, 2), 'nv-rtx5070ti': nv(88, 2), 'nv-rtx5080': nv(88, 3), 'nv-rtx5090': nv(90, 4),
+    'nv-rtx3050': nv(93, 1, 550), 'nv-rtx3060': nv(93, 1, 550), 'nv-rtx3060ti': nv(93, 1, 600), 'nv-rtx3070': nv(93, 1, 650), 'nv-rtx3070ti': nv(93, 2, 750), 'nv-rtx3080': nv(93, 2, 750), 'nv-rtx3080ti': nv(93, 2, 750), 'nv-rtx3090': nv(93, 2, 750), 'nv-rtx3090ti': nv(92, 3, 850),
+    'nv-rtx4060': nv(90, 1, 550), 'nv-rtx4060ti': nv(90, 1, 550), 'nv-rtx4070': nv(90, 2, 650), 'nv-rtx4070s': nv(90, 2, 650), 'nv-rtx4070ti': nv(90, 2, 700), 'nv-rtx4070tis': nv(90, 2, 700), 'nv-rtx4080': nv(90, 3, 750), 'nv-rtx4080s': nv(90, 3, 750), 'nv-rtx4090': nv(90, 3, 850),
+    'nv-rtx5050': nv(87, 1, 550), 'nv-rtx5060': nv(89, 1, 550), 'nv-rtx5060ti': nv(87, 1, 600), 'nv-rtx5070': nv(85, 2, 650), 'nv-rtx5070ti': nv(88, 2, 750), 'nv-rtx5080': nv(88, 3, 850), 'nv-rtx5090': nv(90, 4, 1000),
     'intel-arc-b580': { src: 'intel', pcie: { gen: 4, lanes: 8 } },
   };
   // 公式と照合できた SKU(値が一致したもの)。Intel の A 系・B570 は未照合

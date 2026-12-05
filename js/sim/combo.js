@@ -26,6 +26,7 @@
   // システム全体(CPU + GPU)の電力・面積・性能/電力(設計書 2026-12-05)。cpu / gpu = { powerW, areaMm2, powerSrc }(null 可)。gpuKind = 'dgpu'(別カード。電力・面積は足す)| 'igpu'(CPU のパッケージに内蔵。電力・面積は CPU に含まれ、足さない)
   //   dGPU の電力 = TGP(ボード全体の電力。設計の推定または公表値)。CPU の電力 = 公表のピーク(あれば)か本ツールの推定(確度:低)。**総電力は CPU のピークと GPU の TGP の単純な和**(同時に最大にはならないことが多いので上限の目安。電源容量の見積もりに使う)。
   //   性能/電力 = 総合スコア ÷ 総電力(CPU 側の電力が推定のときは確度が低い)。面積は CPU のダイ(複数ダイの合計)+ dGPU のダイ。どちらかが null なら、その合計は null(部分的な合計は 'partial' に記録)。
+  const PSU_MARGIN = 1.3; const PSU_SIZES = [450, 550, 650, 750, 850, 1000, 1200, 1300, 1600]; // 余裕の倍率(仮置き)・市販の電源の容量 [W](一般的な容量の刻み)
   function system(i) {
     const cpu = i.cpu || {}; const gpu = i.gpu || {}; const igpu = i.gpuKind === 'igpu'; const notes = [];
     const sum = (a, b, noteLabel) => { if (pos(a) && pos(b)) return a + b; if (pos(a) && igpu) return a; notes.push(noteLabel + 'の合計は片方が未取得のため出せません'); return null; };
@@ -34,9 +35,12 @@
     if (igpu) notes.push('iGPU は CPU のパッケージに内蔵なので、電力・面積は CPU に含まれ、足しません');
     if (cpu.powerSrc && /推定/.test(cpu.powerSrc)) notes.push('CPU の電力は本ツールの推定(確度:低)です');
     const perfPerW = pos(i.combined) && pos(powerW) ? i.combined / powerW : null;
-    return { powerW, areaMm2, perfPerW, igpu, notes };
+    // 電源容量の目安: 合計電力 × 1.3(瞬間的な電力の増加・負荷率の余裕。一般的な目安。仮置き)と、NVIDIA の公式の「Required System Power」(その GPU のプリセットのとき)の大きい方を、市販の容量に切り上げる
+    let psu = null;
+    if (pos(powerW)) { const margin = powerW * PSU_MARGIN; const rec = pos(i.reqSysW) ? i.reqSysW : null; const need = Math.max(margin, rec || 0); psu = { marginW: margin, recommendedW: rec, needW: need, sizeW: PSU_SIZES.find((x) => x >= need) || null, basis: rec && rec >= margin ? 'nvidia' : 'margin' }; }
+    return { powerW, areaMm2, perfPerW, igpu, notes, psu };
   }
-  const api = { system, REF, cpuIndex, gpuIndex, combined, sharedSplit, clampW };
+  const api = { system, PSU_MARGIN, PSU_SIZES, REF, cpuIndex, gpuIndex, combined, sharedSplit, clampW };
   if (typeof window !== 'undefined') { window.SDS = window.SDS || {}; window.SDS.combo = api; }
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
