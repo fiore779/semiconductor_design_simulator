@@ -149,7 +149,7 @@ test('システム全体: dGPU は電力・面積を足す・iGPU は CPU に含
 
 test('電源容量の目安: 合計 × 1.3 と NVIDIA 公式の推奨システム電力の大きい方を、市販の容量に切り上げる。公式データは 25 SKU', () => {
   const O = globalThis.SDS_DATA.gpuOfficial || require('../data/gpuofficial.js').official;
-  const withReq = Object.keys(O).filter((k) => O[k].reqSysW); assert.strictEqual(withReq.length, 25);
+  const withReq = Object.keys(O).filter((k) => O[k].reqSysW); assert.strictEqual(withReq.filter((k) => O[k].src === 'nvidia').length, 25); assert.strictEqual(withReq.length, 46);
   assert.strictEqual(O['nv-rtx4090'].reqSysW, 850); assert.strictEqual(O['nv-rtx5090'].reqSysW, 1000); assert.strictEqual(O['nv-rtx3050'].reqSysW, 550);
   // 公式の推奨は TGP より大きい(CPU 等を見込む)
   const G = globalThis.SDS_DATA.gpus; withReq.forEach((k) => assert.ok(O[k].reqSysW > G.find((g) => g.id === k).tgpW, k));

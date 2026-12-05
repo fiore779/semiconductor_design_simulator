@@ -16,8 +16,18 @@
     'nv-rtx5050': nv(87, 1, 550), 'nv-rtx5060': nv(89, 1, 550), 'nv-rtx5060ti': nv(87, 1, 600), 'nv-rtx5070': nv(85, 2, 650), 'nv-rtx5070ti': nv(88, 2, 750), 'nv-rtx5080': nv(88, 3, 850), 'nv-rtx5090': nv(90, 4, 1000),
     'intel-arc-b580': { src: 'intel', pcie: { gen: 4, lanes: 8 } },
   };
+  // AMD の各製品ページ(2026-12-06 取得。amd.com/en/products/graphics/desktops/radeon/): Additional Power Connector(6 ピン・8 ピンの本数)・Minimum PSU Recommendation(reqSysW)。RX 7900 GRE は電源の記載がない(コネクタは 2x8 ピン)。
+  const amd = (pin6, pin8, reqSysW) => Object.assign({ src: 'amd', conn: { pin6, pin8, v12: 0 } }, reqSysW ? { reqSysW } : {});
+  Object.assign(official, {
+    'amd-rx6500xt': amd(1, 0, 400), 'amd-rx6600': amd(0, 1, 450), 'amd-rx6600xt': amd(0, 1, 500), 'amd-rx6650xt': amd(0, 1, 500), 'amd-rx6700xt': amd(1, 1, 650), 'amd-rx6750xt': amd(1, 1, 650),
+    'amd-rx6800': amd(0, 2, 650), 'amd-rx6800xt': amd(0, 2, 750), 'amd-rx6900xt': amd(0, 2, 850), 'amd-rx6950xt': amd(0, 2, 850),
+    'amd-rx7600': amd(0, 1, 550), 'amd-rx7600xt': amd(0, 2, 600), 'amd-rx7700xt': amd(0, 2, 700), 'amd-rx7800xt': amd(0, 2, 700), 'amd-rx7900gre': amd(0, 2, 0), 'amd-rx7900xt': amd(0, 2, 750), 'amd-rx7900xtx': amd(0, 2, 800),
+    'amd-rx9060': amd(0, 1, 450), 'amd-rx9060xt': amd(0, 1, 450), 'amd-rx9070gre': amd(0, 2, 650), 'amd-rx9070': amd(0, 2, 650), 'amd-rx9070xt': amd(0, 2, 750),
+  });
+  // AMD のリファレンスカードの長さ[mm]・スロット数(各製品ページの Length・Slots。記載があるものだけ。幅の記載はない)
+  const cardAmd = { 'amd-rx6500xt': [null, 2], 'amd-rx6700xt': [267, 2], 'amd-rx6750xt': [267, 2], 'amd-rx6800xt': [267, 2.5], 'amd-rx6800': [267, 2], 'amd-rx6900xt': [267, 2.5], 'amd-rx7600xt': [241, 2], 'amd-rx7600': [204, 2], 'amd-rx7700xt': [267, 2.5], 'amd-rx7800xt': [267, 2.5], 'amd-rx7900xtx': [287, 2.5], 'amd-rx7900xt': [276, 2.5] };
   // 公式と照合できた SKU(値が一致したもの)。Intel の A 系・B570 は未照合
-  const verified = Object.keys(official).filter((k) => official[k].src !== 'intel').concat(['intel-arc-b580'])
+  const verified = Object.keys(official).filter((k) => official[k].src === 'nvidia').concat(['intel-arc-b580'])
     .concat(['intel-arc-a770', 'amd-rx6500xt', 'amd-rx6600', 'amd-rx6600xt', 'amd-rx6650xt', 'amd-rx6700xt', 'amd-rx6750xt', 'amd-rx6800', 'amd-rx6800xt', 'amd-rx6900xt', 'amd-rx6950xt', 'amd-rx7600', 'amd-rx7600xt', 'amd-rx7700xt', 'amd-rx7800xt', 'amd-rx7900gre', 'amd-rx7900xt', 'amd-rx7900xtx', 'amd-rx9060', 'amd-rx9060xt', 'amd-rx9070gre', 'amd-rx9070', 'amd-rx9070xt']);
   // NVIDIA の公式のカード寸法(Founders Edition / リファレンス。GeForce 比較ページの「Card Dimensions」。2026-12-01 取得。[公表])。長さ・幅(mm)・スロット数。AIB(ボードパートナー)製は「メーカーによって異なる」ので入れない。
   //   RTX 5070 Ti・5060 Ti・5060・5050・4070 Ti SUPER・4070 Ti・4060 と RTX 3060・3050 は FE の寸法の記載がない。スロット 1 つの厚さは 20.32mm(PCI の規格)。
@@ -26,6 +36,6 @@
     'nv-rtx4090': [304, 137, 3], 'nv-rtx4080s': [304, 137, 3], 'nv-rtx4080': [304, 137, 3], 'nv-rtx4070s': [244, 112, 2], 'nv-rtx4070': [244, 112, 2], 'nv-rtx4060ti': [244, 112, 2],
     'nv-rtx3090ti': [313, 138, 3], 'nv-rtx3090': [313, 138, 3], 'nv-rtx3080ti': [285, 112, 2], 'nv-rtx3080': [285, 112, 2], 'nv-rtx3070ti': [267, 112, 2], 'nv-rtx3070': [242, 112, 2], 'nv-rtx3060ti': [242, 112, 2],
   };
-  if (typeof window !== 'undefined') { window.SDS_DATA = window.SDS_DATA || {}; window.SDS_DATA.gpuOfficial = official; window.SDS_DATA.gpuVerified = verified; window.SDS_DATA.gpuCardFE = card; }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { official, verified, card };
+  if (typeof window !== 'undefined') { window.SDS_DATA = window.SDS_DATA || {}; window.SDS_DATA.gpuOfficial = official; window.SDS_DATA.gpuVerified = verified; window.SDS_DATA.gpuCardFE = card; window.SDS_DATA.gpuCardAMD = cardAmd; }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { official, verified, card, cardAmd };
 })(typeof window !== 'undefined' ? window : globalThis);

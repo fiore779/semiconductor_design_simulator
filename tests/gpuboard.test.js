@@ -76,14 +76,20 @@ test('公式との照合データ: 全 id が実在し、NVIDIA の公式コネ�
   Object.keys(O).forEach((k) => assert.ok(ids.has(k), k)); SD.gpuVerified.forEach((k) => assert.ok(ids.has(k), k));
   assert.strictEqual(SD.gpuVerified.length, 49); assert.strictEqual(new Set(SD.gpuVerified).size, 49);
   ['intel-arc-a580', 'intel-arc-a750', 'intel-arc-b570'].forEach((k) => assert.ok(!SD.gpuVerified.includes(k), k + ' は未照合')); assert.ok(SD.gpuVerified.includes('intel-arc-a770'));
-  SD.gpus.filter((g) => O[g.id] && O[g.id].conn).forEach((g) => { const o = O[g.id]; const cap = GB.SLOT_W + 150 * o.conn.pin8; assert.ok(cap >= g.tgpW, g.id + ' ' + cap + ' < ' + g.tgpW); assert.ok(o.tmaxC >= 85 && o.tmaxC <= 93, g.id); });
+  SD.gpus.filter((g) => O[g.id] && O[g.id].conn).forEach((g) => { const o = O[g.id]; const cap = GB.SLOT_W + 75 * o.conn.pin6 + 150 * o.conn.pin8; assert.ok(cap >= g.tgpW, g.id + ' ' + cap + ' < ' + g.tgpW); if (o.src === 'nvidia') assert.ok(o.tmaxC >= 85 && o.tmaxC <= 93, g.id); });
+  // AMD: 製品ページのコネクタ・推奨電源(21 SKU)
+  const am = Object.keys(O).filter((k) => O[k].src === 'amd'); assert.strictEqual(am.length, 22); assert.strictEqual(am.filter((k) => O[k].reqSysW).length, 21); assert.deepStrictEqual(O['amd-rx6700xt'].conn, { pin6: 1, pin8: 1, v12: 0 }); assert.strictEqual(O['amd-rx7800xt'].reqSysW, 700); assert.strictEqual(O['amd-rx7900gre'].reqSysW, undefined);
+  Object.keys(O).filter((k) => O[k].reqSysW).forEach((k) => assert.ok(O[k].reqSysW > SD.gpus.find((g) => g.id === k).tgpW, k + ' 推奨電源 > TGP'));
+  assert.strictEqual(Object.keys(SD.gpuCardAMD).length, 12); assert.deepStrictEqual(SD.gpuCardAMD['amd-rx7800xt'], [267, 2.5]);
+  // AMD のボードの既定: 公式のコネクタ・長さとスロット数(幅は仮)
+  const dA = GD.create({ mode: 'reproduce', base: 'amd-rx7800xt' }, all).design; const bA = GB.defaultBoard(dA, GD.evaluate(dA, all), SD); assert.ok(bA.connOfficial && bA.conn.pin8 === 2 && bA.cooler.lengthMm === 267 && bA.cooler.slots === 2.5 && bA.cooler.partial && !bA.cooler.official && bA.cooler.widthMm === 112);
   assert.strictEqual(O['nv-rtx5090'].conn.pin8, 4); assert.strictEqual(O['nv-rtx4060'].conn.pin8, 1); assert.deepStrictEqual(O['intel-arc-b580'].pcie, { gen: 4, lanes: 8 });
   // 公式と照合して直した TGP
   assert.strictEqual(SD.gpus.find((g) => g.id === 'amd-rx6500xt').tgpW, 113); assert.strictEqual(SD.gpus.find((g) => g.id === 'amd-rx9060xt').tgpW, 160);
   const d = GD.create({ mode: 'reproduce', base: 'nv-rtx4090' }, all).design; const ev = GD.evaluate(d, all); const b = GB.defaultBoard(d, ev, SD);
   assert.ok(b.connOfficial); assert.deepStrictEqual(b.conn, { pin6: 0, pin8: 3, v12: 0 }); assert.strictEqual(GB.evaluate(b, d, ev).connectors.capW, 525);
   const d2 = GD.create({ mode: 'reproduce', base: 'intel-arc-b580' }, all).design; const b2 = GB.defaultBoard(d2, GD.evaluate(d2, all), SD); assert.strictEqual(b2.pcieLanes, 8); assert.ok(b2.pcieOfficial && !b2.connOfficial);
-  const d3 = GD.create({ mode: 'reproduce', base: 'amd-rx7800xt' }, all).design; assert.ok(!GB.defaultBoard(d3, GD.evaluate(d3, all), SD).connOfficial);
+  const d3 = GD.create({ mode: 'reproduce', base: 'intel-arc-a770' }, all).design; assert.ok(!GB.defaultBoard(d3, GD.evaluate(d3, all), SD).connOfficial);
 });
 
 test('カードの大きさの目安: 公式の FE 寸法 16 枚の電力 ÷ 体積の範囲。範囲内の電力ならスロット数の範囲が出る', () => {

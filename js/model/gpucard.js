@@ -60,7 +60,9 @@
   // 既定のボード(冷却器・VRM)。baseId に公式のカード寸法があればそれ、なければ電力から。VRM の相数は電流に足りる最小
   function defaults(design, ev, b, data) {
     const fe = design.baseId && data && data.gpuCardFE ? data.gpuCardFE[design.baseId] : null; const tgp = ev && ev.powerW ? ev.powerW : 150;
+    const am = !fe && design.baseId && data && data.gpuCardAMD ? data.gpuCardAMD[design.baseId] : null; // AMD は長さ・スロット数だけ公式(幅の記載なし → 112mm の仮)
     const cooler = fe ? { kind: 'axial', slots: fe[2], lengthMm: fe[0], widthMm: fe[1], fans: 2, official: true }
+      : am && am[0] ? { kind: 'axial', slots: am[1], lengthMm: am[0], widthMm: 112, fans: am[0] >= 260 ? 3 : 2, official: false, partial: true }
       : { kind: 'axial', slots: tgp > 350 ? 3 : 2, lengthMm: tgp > 250 ? 304 : 244, widthMm: tgp > 250 ? 137 : 112, fans: tgp > 250 ? 3 : 2, official: false };
     const vrm = { phases: 1, stageA: VRM_DEF.stageA, vcore: VRM_DEF.vcore, eff: VRM_DEF.eff, curve: true, fsw: 800, derived: true };
     vrm.phases = minPhases(Object.assign({}, b, { cooler, vrm }), design, ev) || 8;
