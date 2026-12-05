@@ -124,7 +124,11 @@ test('電源回路: 相数を減らすと 1 相あたりの電流が増え、定
   // 曲線: 電流が増える(相数を減らす)と効率が下がり、周波数が高いと下がる。50A 以外は曲線を使わない
   const lo = GC.evaluate(GB.setField(b, 'vrm.phases', Math.max(1, b.vrm.phases - 3)).board, d, ev); const hi = GC.evaluate(b, d, ev); assert.ok(lo.vrm.eff < hi.vrm.eff && lo.vrm.perPhaseA > hi.vrm.perPhaseA);
   assert.ok(GC.evaluate(GB.setField(b, 'vrm.fsw', 500).board, d, ev).vrm.eff > GC.evaluate(GB.setField(b, 'vrm.fsw', 1000).board, d, ev).vrm.eff);
-  assert.strictEqual(GC.evaluate(GB.setField(b, 'vrm.stageA', 70).board, d, ev).vrm.curve, false); assert.ok(!GB.setField(b, 'vrm.fsw', 700).ok);
+  // 70A は TDA21472 の曲線(600kHz)。定格を 70 に変えると周波数が 600 に追従。曲線のない定格(120A)は固定の効率
+  const s70 = GB.setField(b, 'vrm.stageA', 70).board; assert.strictEqual(s70.vrm.fsw, 600); assert.strictEqual(GC.evaluate(s70, d, ev).vrm.curve, true); assert.ok(!GB.setField(s70, 'vrm.fsw', 800).ok && GB.setField(s70, 'vrm.fsw', 600).ok);
+  assert.strictEqual(GC.evaluate(GB.setField(b, 'vrm.stageA', 120).board, d, ev).vrm.curve, false); assert.ok(!GB.setField(b, 'vrm.fsw', 700).ok && !GB.setField(b, 'vrm.fsw', 600).ok, '50A に 600kHz の曲線はない');
+  // 70A のステージは 50A より 1 相あたりの定格が大きいので、必要な相数が少なく、同じ相数なら電流の余裕が大きい
+  assert.ok(GC.evaluate(s70, d, ev).vrm.neededPhases < hi.vrm.neededPhases);
   ['vrm.phases:0', 'vrm.phases:2.5', 'vrm.stageA:5', 'vrm.vcore:9', 'vrm.eff:1', 'cooler.fans:9', 'cooler.lengthMm:10', 'cooler.slots:7', 'cooler.zzz:1'].forEach((kv) => { const [k, v] = kv.split(':'); assert.ok(!GB.setField(b, k, v).ok, kv); });
   assert.ok(!GB.setField(b, 'cooler.kind', 'x').ok && GB.setField(b, 'cooler.kind', 'blower').ok);
   // ファンを増やすと GPU への電力配分が減る(TGP の中でファンが電力を使う)
@@ -164,8 +168,12 @@ test('電源ステージの効率曲線(onsemi NCP302150 のデータシート�
   assert.ok(Math.abs(GC.stageEff(50, 500, 15) - 0.922) < 1e-9 && Math.abs(GC.stageEff(50, 500, 40) - 0.86) < 1e-9);
   assert.ok(Math.abs(GC.stageEff(50, 500, 12.5) - (0.92 + 0.5 * 0.002)) < 1e-9, '補間');
   assert.strictEqual(GC.stageEff(50, 500, 100), 0.86, '範囲外は端の値'); assert.strictEqual(GC.stageEff(50, 500, 1), 0.895);
-  assert.strictEqual(GC.stageEff(70, 500, 20), null, '70A は曲線なし'); assert.strictEqual(GC.stageEff(50, 700, 20), null);
+  // 70A(TDA21472 を 1.0V に換算した推定): 20A 付近で最大 92.5%・60A で 86%。1.8V の読み取り値(94.7% が最大)より換算後は低い
+  assert.ok(Math.abs(GC.stageEff(70, 600, 20) - 0.925) < 1e-9 && Math.abs(GC.stageEff(70, 600, 60) - 0.8605) < 1e-9 && GC.stageEff(70, 600, 80) === GC.stageEff(70, 600, 60));
+  assert.strictEqual(GC.stageEff(70, 500, 20), null, '70A に 500kHz の曲線はない'); assert.strictEqual(GC.stageEff(50, 700, 20), null); assert.strictEqual(GC.stageEff(120, 600, 20), null);
+  // 70A は 50A より、電流が大きいところ(40A)で効率が高い(同じ電流でステージに余裕がある)
+  assert.ok(GC.stageEff(70, 600, 40) > GC.stageEff(50, 500, 40));
   // 各周波数: 最大は 10〜20A のどこか・40A では最大より下がる・周波数が高いほど全電流で効率が低い
-  GC.FSW.forEach((f) => { const pts = GC.STAGE_EFF[f]; const mx = Math.max(...pts.map((x) => x[1])); const at = pts.find((x) => x[1] === mx)[0]; assert.ok(at >= 10 && at <= 20, f); assert.ok(pts[pts.length - 1][1] < mx - 5, f + ' の 40A'); pts.forEach((x, i) => { if (i > 0) assert.ok(x[0] > pts[i - 1][0]); }); });
+  [500, 800, 1000].forEach((f) => { const pts = GC.STAGE_EFF[f]; const mx = Math.max(...pts.map((x) => x[1])); const at = pts.find((x) => x[1] === mx)[0]; assert.ok(at >= 10 && at <= 20, f); assert.ok(pts[pts.length - 1][1] < mx - 5, f + ' の 40A'); pts.forEach((x, i) => { if (i > 0) assert.ok(x[0] > pts[i - 1][0]); }); });
   for (let i = 0; i < 8; i++) { assert.ok(GC.STAGE_EFF[500][i][1] > GC.STAGE_EFF[800][i][1] && GC.STAGE_EFF[800][i][1] > GC.STAGE_EFF[1000][i][1]); }
 });

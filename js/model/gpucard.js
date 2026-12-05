@@ -13,19 +13,26 @@
   const memChipW = (type, rateGbps) => (MEM_PJ[type] || 0) * rateGbps * 32 / 1000;
   const FAN_W = 2.5; const MISC_W = 8; // ファン 1 基・その他(基板の制御・LED・I/O)[W]。仮置き
   const VRM_DEF = { stageA: 50, vcore: 1.0, eff: 0.9 }; const DERATE = 0.8; // 電源ステージの定格 [A]・コア電圧 [V]・効率・ディレーティング。**定格 50A・70A の代表品種は下の STAGES(データシートの値)**。コア電圧・効率・ディレーティングは仮置き
-  const STAGES = [{ id: 'ncp302150', name: 'onsemi NCP302150', A: 50, src: 'onsemi のデータシート(50A 級。12V 入力・1.0V 出力の効率曲線あり)' }, { id: 'tda21472', name: 'Infineon TDA21472', A: 70, src: 'Infineon のデータシート(出力電流 70A・入力 4.25〜16V・最大 1.5MHz。サーバーの CPU コア向けで GPU・メモリにも使える)' }];
+  const STAGES = [{ id: 'ncp302150', name: 'onsemi NCP302150', A: 50, src: 'onsemi のデータシート(50A 級。12V 入力・1.0V 出力の効率曲線あり)' }, { id: 'tda21472', name: 'Infineon TDA21472', A: 70, src: 'Infineon のデータシート(2026-12-05 に確認。連続出力電流 70A〔Figure 5。周囲 25℃付近。周囲温度が上がると下がる〕・OCP 80A・入力 12V・最大 1.5MHz)' }];
   const SLOT_MM = 20.32; const PCB_MAX_H = 111.15; // スロット厚(PCI 規格)・フルハイトカードの基板の最大高さ [mm](PCIe CEM 規格)
   const CHIP_MM = [14, 12]; // GDDR の 180 ボールのパッケージ [mm](JEDEC)
-  // 電源ステージの効率曲線: **onsemi NCP302150 のデータシート(2026-12-04 にダウンロードして確認。Figure 5「Efficiency - 12 V Input, 1.0 V Output」。VIN 12V・VCC 5V・VOUT 1V・インダクタ 250nH・25℃・自然対流)のグラフから読み取った値**(誤差 ±0.5% 程度)。
-  //   出力電流 [A] → 効率 [%]。スイッチング周波数 500・800・1000kHz の 3 本。**電源ステージだけの効率**(インダクタ・コンデンサ・基板の損失は含まない)。50A 級のステージの実測で、70A の TDA21472 の曲線は取得できていない(ダウンロードが完了しなかった)ので曲線は 50A のときだけ。
-  //   読み取り結果: 500kHz は 15A 付近で最大 92.2%・40A で 86%。ステージの定格の 80%(40A)では 84〜86% まで下がる。
-  const STAGE_EFF = { 500: [[5, 89.5], [10, 92.0], [15, 92.2], [20, 91.8], [25, 90.8], [30, 89.4], [35, 87.8], [40, 86.0]], 800: [[5, 87.5], [10, 90.2], [15, 90.5], [20, 90.0], [25, 88.8], [30, 87.6], [35, 85.8], [40, 84.0]], 1000: [[5, 86.0], [10, 88.8], [15, 89.3], [20, 88.7], [25, 87.6], [30, 86.2], [35, 84.5], [40, 82.6]] };
-  const FSW = [500, 800, 1000];
-  // ステージの定格 stageA・周波数 fsw[kHz]・1 相あたりの電流 amps[A] → 効率(0〜1)。データのない定格・範囲外の周波数は null。電流はデータの範囲(5〜40A)の端で止める
+  // 電源ステージの効率曲線(出力電流 [A] → 効率 [%])。ステージの定格 [A] ごとに、スイッチング周波数 [kHz] の曲線を持つ。**電源ステージだけの効率**(インダクタ・コンデンサ・基板・コントローラの損失は含まない)。
+  //   50A = onsemi NCP302150 のデータシート(2026-12-04 にダウンロード。Figure 5「Efficiency - 12 V Input, 1.0 V Output」。VIN 12V・VCC 5V・VOUT 1V・インダクタ 250nH・25℃・自然対流)のグラフを 5A 刻みで読み取った値(誤差 ±0.5% 程度)。500kHz は 15A 付近で最大 92.2%・40A で 86%。
+  //   70A = Infineon TDA21472 のデータシート(2026-12-05 にダウンロード。Figure 4「Power Stage Efficiency」。VIN 12V・**VOUT 1.8V**・600kHz・インダクタ 150nH・25℃・ヒートシンクなし・コントローラとインダクタの損失を含まない)のグラフを読み取り、
+  //   **GPU のコア電圧(約 1V)に換算した推定**: TDA(1.0V)= TDA(1.8V)− Δ(I)。Δ(I)は NCP302150 の 1.8V(Figure 6)と 1.0V(Figure 5)の 500kHz の差(5A: 3.5・10A: 2.2・15A: 2.1・20A: 2.2・25A: 2.5・30A: 3.1・35A: 3.5・40A: 3.8 ポイント)で、40A を超える分は +0.07 ポイント/A で外挿。
+  //   換算の前提(別のステージでも電圧による効率差が同じ・周波数 500kHz と 600kHz の差は無視)があるので **±1.5% 程度の推定**。TDA21472 の読み取り値(1.8V・600kHz): 5A 92.5・10A 93.7・15A 94.4・20A 94.7・25A 94.55・30A 94.25・35A 93.9・40A 93.45・45A 93.0・50A 92.55・55A 91.95・60A 91.25。
+  const STAGE_EFF_BY = {
+    50: { 500: [[5, 89.5], [10, 92.0], [15, 92.2], [20, 91.8], [25, 90.8], [30, 89.4], [35, 87.8], [40, 86.0]], 800: [[5, 87.5], [10, 90.2], [15, 90.5], [20, 90.0], [25, 88.8], [30, 87.6], [35, 85.8], [40, 84.0]], 1000: [[5, 86.0], [10, 88.8], [15, 89.3], [20, 88.7], [25, 87.6], [30, 86.2], [35, 84.5], [40, 82.6]] },
+    70: { 600: [[5, 89.0], [10, 91.5], [15, 92.3], [20, 92.5], [25, 92.05], [30, 91.15], [35, 90.4], [40, 89.65], [45, 88.9], [50, 88.15], [55, 87.15], [60, 86.05]] },
+  };
+  const STAGE_EFF = STAGE_EFF_BY[50]; // 従来の名前(50A の曲線)
+  const FSW = [500, 600, 800, 1000]; // 選べるスイッチング周波数 [kHz]
+  const fswOf = (stageA) => (STAGE_EFF_BY[stageA] ? Object.keys(STAGE_EFF_BY[stageA]).map(Number) : FSW);
+  // ステージの定格 stageA・周波数 fsw[kHz]・1 相あたりの電流 amps[A] → 効率(0〜1)。データのない定格・周波数は null。電流はデータの範囲(50A は 5〜40A・70A は 5〜60A)の端で止める
   function stageEff(stageA, fsw, amps) {
-    if (stageA !== 50 || !STAGE_EFF[fsw] || !(amps >= 0)) return null;
-    const p = STAGE_EFF[fsw]; if (amps <= p[0][0]) return p[0][1] / 100; if (amps >= p[p.length - 1][0]) return p[p.length - 1][1] / 100;
-    for (let i = 1; i < p.length; i++) if (amps <= p[i][0]) { const t = (amps - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); return (p[i - 1][1] + t * (p[i][1] - p[i - 1][1])) / 100; }
+    const t = STAGE_EFF_BY[stageA]; const p = t && t[fsw]; if (!p || !(amps >= 0)) return null;
+    if (amps <= p[0][0]) return p[0][1] / 100; if (amps >= p[p.length - 1][0]) return p[p.length - 1][1] / 100;
+    for (let i = 1; i < p.length; i++) if (amps <= p[i][0]) { const u = (amps - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); return (p[i - 1][1] + u * (p[i][1] - p[i - 1][1])) / 100; }
     return null;
   }
   const KINDS = { axial: '軸流ファン(オープンエア)', blower: 'ブロワー', liquid: '液冷(ラジエーターは別体)' };
@@ -64,11 +71,13 @@
   function setField(b, key, value) {
     if (!(key in SPEC)) return fail(`「${key}」は変えられません`);
     const n = clone(b); const [grp, k] = key.split('.'); if (!n[grp]) return fail('このボードには ' + grp + ' がありません');
-    if (key === 'vrm.fsw') { const v = +value; if (!FSW.includes(v)) return fail('スイッチング周波数は ' + FSW.join(' / ') + ' kHz のどれかです'); n.vrm.fsw = v; n.vrm.derived = false; return { ok: true, board: n }; }
+    if (key === 'vrm.fsw') { const v = +value; const ok = fswOf(n.vrm.stageA); if (!ok.includes(v)) return fail('このステージのスイッチング周波数は ' + ok.join(' / ') + ' kHz のどれかです'); n.vrm.fsw = v; n.vrm.derived = false; return { ok: true, board: n }; }
     if (key === 'vrm.curve') { n.vrm.curve = !!(value === true || value === 'true' || value === 1 || value === '1'); n.vrm.derived = false; return { ok: true, board: n }; }
     if (key === 'cooler.slots') { const v = +value; if (!SLOTS.includes(v)) return fail('スロット数は ' + SLOTS.join(' / ') + ' のどれかです'); n.cooler.slots = v; n.cooler.official = false; return { ok: true, board: n }; }
     const [lo, hi, int] = SPEC[key]; const v = +value; if (!isFinite(v) || v < lo || v > hi || (int && !Number.isInteger(v))) return fail(`${key} は ${lo}〜${hi}${int ? ' の整数' : ' の数'}にしてください`);
-    n[grp][k] = v; if (grp === 'vrm') n.vrm.derived = false; if (grp === 'cooler' && k !== 'fans') n.cooler.official = false; return { ok: true, board: n };
+    n[grp][k] = v; if (grp === 'vrm') n.vrm.derived = false;
+    if (key === 'vrm.stageA' && STAGE_EFF_BY[v] && !STAGE_EFF_BY[v][n.vrm.fsw]) n.vrm.fsw = STAGE_EFF_BY[v][800] ? 800 : fswOf(v)[0]; // 曲線のある定格に変えたら、その曲線にある周波数へ
+     if (grp === 'cooler' && k !== 'fans') n.cooler.official = false; return { ok: true, board: n };
   }
   function setKind(b, kind) { if (!KINDS[kind]) return fail('冷却器の種類が不正です'); const n = clone(b); n.cooler.kind = kind; n.cooler.official = false; return { ok: true, board: n }; }
   // 保存・読み込み: vrm・cooler を検査。無ければ null(呼び出し側が既定を入れる)
@@ -141,7 +150,7 @@
       note: '写真ではなく、設計のパラメータから描いた概念図です(GPU を中心にメモリを周囲、電源ステージを右、補助電源を右端、PCIe を下辺に配置。ブロックの位置は実物と違います。メモリは 14 × 12mm・電源ステージは 8mm 角の仮の大きさ)' + (b.clamshell ? '。クラムシェルは裏面に同数のチップを載せるので、図は表面だけ' : '') };
   }
 
-  const api = { STAGE_EFF, FSW, stageEff, minPhases, MEM_PJ, memChipW, STAGES, FAN_W, MISC_W, VRM_DEF, DERATE, KINDS, SLOTS, CHIP_MM, PCB_MAX_H, breakdown, defaults, setField, setKind, sanitize, evaluate, layout };
+  const api = { STAGE_EFF, STAGE_EFF_BY, FSW, fswOf, stageEff, minPhases, MEM_PJ, memChipW, STAGES, FAN_W, MISC_W, VRM_DEF, DERATE, KINDS, SLOTS, CHIP_MM, PCB_MAX_H, breakdown, defaults, setField, setKind, sanitize, evaluate, layout };
   root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.gpucard = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
