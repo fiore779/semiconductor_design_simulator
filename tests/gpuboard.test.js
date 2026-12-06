@@ -191,3 +191,10 @@ test('dGPU 52 SKU すべてが性能モデルの ±10% 以内(Intel Arc のク�
   const ng = SD.gpus.filter((g, i) => Math.abs(rows[i]) > 0.1).map((g) => g.id); assert.deepStrictEqual(ng, []);
   assert.ok(Math.max(...rows.map(Math.abs)) < 0.09, '最大誤差 ' + Math.max(...rows.map(Math.abs)));
 });
+
+test('iGPU の公式照合: AMD の製品ページと一致した 10 行(CU 数 × 64 = シェーダー数)と、760M のクロックを 2600MHz に直したこと', () => {
+  const V = SD.igpuVerified; assert.strictEqual(V.length, 10);
+  const cu = { 'amd-680m': [12, 2200], 'amd-740m': [4, 2800], 'amd-760m': [8, 2600], 'amd-780m': [12, 2700], 'amd-780m-8700g': [12, 2900], 'amd-860m': [8, 3000], 'amd-880m': [12, 2900], 'amd-890m': [16, 2900], 'amd-8050s': [32, 2800], 'amd-8060s': [40, 2900] };
+  assert.deepStrictEqual(V.slice().sort(), Object.keys(cu).sort());
+  Object.entries(cu).forEach(([id, [n, mhz]]) => { const g = SD.igpus.find((x) => x.id === id); assert.strictEqual(g.shaders, n * 64, id); assert.strictEqual(g.boostMHz, mhz, id); });
+});
