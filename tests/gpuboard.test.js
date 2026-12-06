@@ -193,8 +193,19 @@ test('dGPU 52 SKU すべてが性能モデルの ±10% 以内(Intel Arc のク�
 });
 
 test('iGPU の公式照合: AMD の製品ページと一致した 10 行(CU 数 × 64 = シェーダー数)と、760M のクロックを 2600MHz に直したこと', () => {
-  const V = SD.igpuVerified; assert.strictEqual(V.length, 10);
-  const cu = { 'amd-680m': [12, 2200], 'amd-740m': [4, 2800], 'amd-760m': [8, 2600], 'amd-780m': [12, 2700], 'amd-780m-8700g': [12, 2900], 'amd-860m': [8, 3000], 'amd-880m': [12, 2900], 'amd-890m': [16, 2900], 'amd-8050s': [32, 2800], 'amd-8060s': [40, 2900] };
+  const V = SD.igpuVerified; assert.strictEqual(V.length, 11);
+  const cu = { 'amd-610m': [2, 2200], 'amd-680m': [12, 2200], 'amd-740m': [4, 2800], 'amd-760m': [8, 2600], 'amd-780m': [12, 2700], 'amd-780m-8700g': [12, 2900], 'amd-860m': [8, 3000], 'amd-880m': [12, 2900], 'amd-890m': [16, 2900], 'amd-8050s': [32, 2800], 'amd-8060s': [40, 2900] };
   assert.deepStrictEqual(V.slice().sort(), Object.keys(cu).sort());
   Object.entries(cu).forEach(([id, [n, mhz]]) => { const g = SD.igpus.find((x) => x.id === id); assert.strictEqual(g.shaders, n * 64, id); assert.strictEqual(g.boostMHz, mhz, id); });
+});
+
+test('Radeon 610M(2 CU): 演算量が小さすぎてモデルの学習範囲の外 → 推定ではなく公開値を使う。校正には使わない(680M の u を壊さない)。9 つの CPU プリセットに対応', () => {
+  const g = SD.igpus.find((x) => x.id === 'amd-610m'); const g680 = SD.igpus.find((x) => x.id === 'amd-680m'); assert.ok(g.noFit && g.openclScore === 6216 && g.kind === 'igpu');
+  assert.ok(GP.extrapolated(all, g), '610M は範囲外'); assert.ok(!GP.extrapolated(all, g680), '680M は範囲内(610M は校正の相手にしない)');
+  // 680M の u は 610M で変わらない
+  assert.ok(Math.abs(GP.uOf(all, 'RDNA 2', undefined, 'igpu') - g680.openclScore / GP.predict(g680, 1)) < 1e-9);
+  // 推定は公開値の約 40%(−58%)で、これを使うと総合スコアが大きくずれるので使わない
+  assert.ok(GP.predict(g, GP.uOf(all, 'RDNA 2', undefined, 'igpu')) / g.openclScore < 0.5);
+  const P = SD.presetIgpu; ['amd-zen4-7945hx', 'amd-zen4-7700', 'amd-zen4-7800x3d', 'amd-zen4-7950x', 'amd-zen4-7950x3d', 'amd-zen5-9700x', 'amd-zen5-9800x3d', 'amd-zen5-9950x', 'amd-zen5-9950x3d'].forEach((k) => assert.strictEqual(P[k].igpuId, 'amd-610m', k));
+  assert.ok(!GP.extrapolated(all, SD.igpus.find((x) => x.id === 'amd-740m')) && !GP.extrapolated(all, SD.igpus.find((x) => x.id === 'amd-780m')), '740M・780M は範囲内');
 });

@@ -124,7 +124,7 @@ test('SoC 内蔵 GPU: 対応表の id が実在し、モデルのない行(Apple
 test('ブランド別: 全 GPU が既知のブランドに入る', () => {
   const SD = globalThis.SDS_DATA; const GP = globalThis.SDS.ui.gpupanel;
   const rows = GP.buildRows(SD.gpus, SD.igpus.concat(SD.socgpus));
-  assert.strictEqual(rows.length, 52 + 15 + SD.socgpus.length);
+  assert.strictEqual(rows.length, 52 + 16 + SD.socgpus.length);
   rows.forEach((r) => assert.ok(GP.BRANDS.includes(r.brand), r.id + ' ' + r.brand));
   assert.strictEqual(rows.find((r) => r.id === 'amd-780m').brand, 'AMD'); assert.strictEqual(rows.find((r) => r.id === 'intel-arc140v').brand, 'Intel'); assert.strictEqual(rows.find((r) => r.id === 'apple-m1-gpu').brand, 'Apple');
   assert.ok(rows.find((r) => r.id === 'apple-m1-gpu').noSpec);
@@ -160,4 +160,11 @@ test('電源容量の目安: 合計 × 1.3 と NVIDIA 公式の推奨システ�
   const c = C.system({ cpu: { powerW: 65 }, gpu: { powerW: 115 }, gpuKind: 'dgpu', combined: 1 }); assert.strictEqual(c.psu.recommendedW, null); assert.strictEqual(c.psu.sizeW, 450);
   assert.strictEqual(C.system({ cpu: { powerW: 60000 }, gpu: { powerW: 100 }, gpuKind: 'dgpu', combined: 1 }).psu.sizeW, null, '最大の容量を超える');
   assert.strictEqual(C.system({ cpu: {}, gpu: {}, gpuKind: 'dgpu', combined: 1 }).psu, null);
+});
+
+test('9700X の内蔵 iGPU(Radeon 610M): 総合スコアには推定ではなく公開値 6,216 を使い、名前に「学習範囲外」と出る。ほかの iGPU(780M)は推定のまま', () => {
+  const GP = globalThis.SDS.ui.gpupanel;
+  const a = GP.selectionInfo(GP.activeSelection('amd-zen5-9700x')); assert.ok(a.usePub && a.pred === 6216 && /学習範囲外/.test(a.name), JSON.stringify(a));
+  const b = GP.selectionInfo(GP.activeSelection('amd-zen4-7840hs')); assert.ok(!b.usePub && b.pred > 20000 && b.pred < 30000);
+  const r = GP.buildRows(globalThis.SDS_DATA.gpus, globalThis.SDS_DATA.igpus).find((x) => x.id === 'amd-610m'); assert.ok(r.outOfRange && !r.ok && !r.selfOnly || r.outOfRange);
 });

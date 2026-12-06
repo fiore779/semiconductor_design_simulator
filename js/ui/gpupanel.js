@@ -18,10 +18,10 @@
     return all.map((g) => {
       const cls = isI(g) ? 'igpu' : 'dgpu';
       const u = GP.uOf(all, g.uarch, undefined, cls);
-      const others = all.filter((x) => x.uarch === g.uarch && isI(x) === isI(g) && x.id !== g.id && x.openclScore > 0 && GP.hasSpec(x)).length;
+      const others = all.filter((x) => x.uarch === g.uarch && isI(x) === isI(g) && x.id !== g.id && x.openclScore > 0 && GP.hasSpec(x) && !x.noFit).length;
       const pred = GP.predict(g, u);
       const err = pred != null && g.openclScore > 0 ? pred / g.openclScore - 1 : null;
-      return { id: g.id, name: g.name, brand: brandOf(g), kind: kindLabel(g), noSpec: !GP.hasSpec(g), cls, uarch: g.uarch, tflops: GP.tflops(g), bwGBs: g.bwGBs, published: g.openclScore, predicted: pred, err, selfOnly: others === 0, ok: err != null && Math.abs(err) <= TOL && others > 0, g };
+      return { id: g.id, name: g.name, brand: brandOf(g), outOfRange: GP.extrapolated(all, g), kind: kindLabel(g), noSpec: !GP.hasSpec(g), cls, uarch: g.uarch, tflops: GP.tflops(g), bwGBs: g.bwGBs, published: g.openclScore, predicted: pred, err, selfOnly: others === 0, ok: err != null && Math.abs(err) <= TOL && others > 0 && !GP.extrapolated(all, g), g };
     });
   }
   // 計算機: SKU の仕様を上書きして推定。u は元の SKU の区分・世代のもの(全 SKU から)
@@ -54,14 +54,14 @@
   function selectionInfo(sel) {
     const all = allData(); const g0 = all.find((x) => x.id === sel.id); if (!g0) return null;
     const e = estimate(all, sel.id, sel.over);
-    const usePub = (!e || e.predicted == null) && g0.openclScore > 0; // 推定モデルのない GPU(Apple・Adreno・Mali など)は公開値を GPU の値に使う
+    const outRange = GP.extrapolated(all, Object.assign({}, g0, sel.over || {})); const usePub = (!e || e.predicted == null || outRange) && g0.openclScore > 0; // 推定モデルのない GPU(Apple・Adreno・Mali など)は公開値を GPU の値に使う
     // システム全体用の電力・面積(dGPU のみ。iGPU は CPU に含まれる)。設計から入れた枠は設計の評価の値、プリセットは公表の TGP とダイの公表面積
     let powerW = null; let areaMm2 = null; let powerSrc = null; let reqSysW = null; const Dd = root.SDS_DATA || {};
     if (g0.kind !== 'igpu') {
       if (sel.eval) { powerW = sel.eval.powerW; areaMm2 = sel.eval.areaMm2; powerSrc = '設計の推定'; }
       else { powerW = g0.tgpW || null; powerSrc = powerW ? '公表の TGP' : null; const of = (Dd.gpuOfficial || {})[g0.id]; reqSysW = of && of.reqSysW ? of.reqSysW : null; const die = (Dd.gpudies || []).find((x) => x.id === (Dd.gpuSkuDie || {})[g0.id]); areaMm2 = die ? die.areaMm2 : null; }
     }
-    return { powerW, areaMm2, powerSrc, reqSysW, id: g0.id, usePub, name: (sel.label ? sel.label + '(設計)' : g0.name) + (usePub ? '(推定モデルなし。公開値を使用)' : '') + (sel.auto ? (sel.over && sel.over.boostMHz ? '(この CPU 内蔵。クロックはこの SKU の値' : '(この CPU 内蔵') + (sel.over && sel.over.bwGBs ? '・メモリ帯域はこの CPU のメモリ構成の ' + sel.over.bwGBs.toFixed(1) + ' GB/s' : '') + ')' : sel.over ? '(仕様を変更)' : ''), pred: usePub ? g0.openclScore : e ? e.predicted : null, pub: g0.openclScore, kind: g0.kind || 'dgpu' };
+    return { powerW, areaMm2, powerSrc, reqSysW, id: g0.id, usePub, name: (sel.label ? sel.label + '(設計)' : g0.name) + (usePub ? (outRange ? '(学習範囲外のため公開値を使用)' : '(推定モデルなし。公開値を使用)') : '') + (sel.auto ? (sel.over && sel.over.boostMHz ? '(この CPU 内蔵。クロックはこの SKU の値' : '(この CPU 内蔵') + (sel.over && sel.over.bwGBs ? '・メモリ帯域はこの CPU のメモリ構成の ' + sel.over.bwGBs.toFixed(1) + ' GB/s' : '') + ')' : sel.over ? '(仕様を変更)' : ''), pred: usePub ? g0.openclScore : e ? e.predicted : null, pub: g0.openclScore, kind: g0.kind || 'dgpu' };
   }
   // 設計した GPU を総合スコアに使う(js/ui/gpudesign.js から)。id は同じ世代・区分の代表行、over は設計のシェーダー数・クロック・帯域
   function setSlot(kind, sel) { slots[kind === 'igpu' ? 'igpu' : 'dgpu'] = sel; }
@@ -73,7 +73,7 @@
     const rows = buildRows(gpus, igpus);
     const fmt = (v, d) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d == null ? 0 : d }));
     const pct = (e) => (e == null ? '—' : (Math.abs(e) < 0.0005 ? '＝ ' : e > 0 ? '▲ ' : '▼ ') + (e >= 0 ? '+' : '') + (e * 100).toFixed(1) + '%');
-    const judge = (r) => (r.noSpec ? '仕様非公開(公開値のみ)' : r.predicted != null && r.published == null ? '公開値なし' : r.err == null ? '—' : r.selfOnly ? '校正のみ(同世代 1 件)' : r.ok ? 'ok' : 'ng');
+    const judge = (r) => (r.outOfRange ? '学習範囲外(外挿。公開値を使用)' : r.noSpec ? '仕様非公開(公開値のみ)' : r.predicted != null && r.published == null ? '公開値なし' : r.err == null ? '—' : r.selfOnly ? '校正のみ(同世代 1 件)' : r.ok ? 'ok' : 'ng');
     const th = (t) => h('th', { scope: 'col', text: t });
     const tbl = (brand) => h('table', { class: 'gpu-table small', style: 'border-collapse:collapse;width:100%' },
       h('caption', null, brand + ' ', h('span', { text: brand === 'NVIDIA' || brand === 'AMD' || brand === 'Intel' ? '(dGPU・iGPU・SoC 内蔵。iGPU・SoC は確度:低。メモリ帯域は典型構成の [推定]・標本の幅が大きい)' : '(SoC 内蔵。シェーダー数・クロックが非公開のため推定なし。公開値のみ)' })),

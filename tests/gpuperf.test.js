@@ -46,8 +46,8 @@ globalThis.SDS = globalThis.SDS || {}; globalThis.SDS.gpuperf = G;
 const P = (() => { global.window = globalThis; const m = {}; const src = require('fs').readFileSync(path.join(__dirname, '..', 'js', 'ui', 'gpupanel.js'), 'utf8'); new Function('window', src.replace(/root\.SDS\.ui\.gpupanel = /, 'window.__gp = ')).call(null, Object.assign(globalThis, { SDS: Object.assign(globalThis.SDS, { ui: {} }) })); return globalThis.__gp; })();
 
 test('iGPU データ: 10 SKU・id 重複なし・kind igpu・メモリ帯域は [推定]・公開値あり', () => {
-  assert.strictEqual(igpus.length, 15);
-  assert.strictEqual(new Set(igpus.map((g) => g.id)).size, 15);
+  assert.strictEqual(igpus.length, 16);
+  assert.strictEqual(new Set(igpus.map((g) => g.id)).size, 16);
   igpus.forEach((g) => assert.ok(g.kind === 'igpu' && g.bwS === 'est' && g.shaders > 0 && g.boostMHz > 0 && g.bwGBs > 0 && g.openclScore > 0 && g.s === 'sec' && g.memNote, g.id));
   assert.ok(!gpus.some((g) => g.kind), 'dGPU の行に kind は付けない');
 });
@@ -59,9 +59,9 @@ test('iGPU モデル: iGPU の u は同じ世代の dGPU より低い(電力・�
   assert.strictEqual(G.uOf(igpus, 'Ada', undefined, 'igpu'), null);
 });
 
-test('GPU 評価の一覧: 67 行・dGPU は 95% 以上が ±10%・iGPU は 1 件世代を校正のみと表示・差は予測 / 公開値 − 1', () => {
+test('GPU 評価の一覧: 68 行・dGPU は 95% 以上が ±10%・iGPU は 1 件世代を校正のみと表示・差は予測 / 公開値 − 1', () => {
   const rows = P.buildRows(gpus, igpus);
-  assert.strictEqual(rows.length, 67);
+  assert.strictEqual(rows.length, 68);
   const d = rows.filter((r) => r.cls === 'dgpu'); assert.ok(d.filter((r) => r.ok).length / d.length >= 0.95);
   const i = rows.filter((r) => r.cls === 'igpu');
   assert.ok(i.find((r) => r.id === 'amd-680m').selfOnly && !i.find((r) => r.id === 'intel-arc140v').selfOnly, '140V は 3 行あるので校正のみではない');
