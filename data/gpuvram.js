@@ -18,7 +18,7 @@
     'amd-rx6800': v(16, 'GDDR6', 'pub'), 'amd-rx6800xt': v(16, 'GDDR6', 'pub'), 'amd-rx6900xt': v(16, 'GDDR6', 'pub'), 'amd-rx6950xt': v(16, 'GDDR6', 'pub'),
     'amd-rx7600': v(8, 'GDDR6', 'pub'), 'amd-rx7600xt': v(16, 'GDDR6', 'pub', 'クラムシェル(128bit に 8 チップ)'), 'amd-rx7700xt': v(12, 'GDDR6', 'pub'), 'amd-rx7800xt': v(16, 'GDDR6', 'pub'), 'amd-rx7900gre': v(16, 'GDDR6', 'pub'), 'amd-rx7900xt': v(20, 'GDDR6', 'pub'), 'amd-rx7900xtx': v(24, 'GDDR6', 'pub'),
     'amd-rx9060': v(8, 'GDDR6', 'pub'), 'amd-rx9060xt': v(16, 'GDDR6', 'pub', '8GB 版もある(128bit・クラムシェルで 16GB)'), 'amd-rx9070gre': v(12, 'GDDR6', 'pub'), 'amd-rx9070': v(16, 'GDDR6', 'pub'), 'amd-rx9070xt': v(16, 'GDDR6', 'pub'),
-    'intel-arc-a580': v(8, 'GDDR6', 'pub'), 'intel-arc-a750': v(8, 'GDDR6', 'sec'), 'intel-arc-a770': v(16, 'GDDR6', 'pub', '8GB 版もある'), 'intel-arc-b570': v(10, 'GDDR6', 'pub'), 'intel-arc-b580': v(12, 'GDDR6', 'pub'),
+    'intel-arc-a580': v(8, 'GDDR6', 'pub'), 'intel-arc-a750': v(8, 'GDDR6', 'pub'), 'intel-arc-a770': v(16, 'GDDR6', 'pub', '8GB 版もある'), 'intel-arc-b570': v(10, 'GDDR6', 'pub'), 'intel-arc-b580': v(12, 'GDDR6', 'pub'),
   };
   if (typeof window !== 'undefined') { window.SDS_DATA = window.SDS_DATA || {}; window.SDS_DATA.gpuVram = vram; }
   if (typeof module !== 'undefined' && module.exports) module.exports = { vram };

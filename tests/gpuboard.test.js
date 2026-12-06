@@ -18,7 +18,7 @@ test('VRAM データ: 全 dGPU を覆い、容量 ÷ チャネル数(バス幅 �
   });
   assert.strictEqual(SD.gpuVram['nv-rtx4090'].gb, 24); assert.strictEqual(SD.gpuVram['nv-rtx5090'].type, 'GDDR7'); assert.strictEqual(SD.gpuVram['nv-rtx5050'].type, 'GDDR6'); assert.strictEqual(SD.gpuVram['nv-rtx3070'].type, 'GDDR6');
   // 出所の件数(増減が分かるように)。未照合は 0
-  const cnt = (k) => Object.values(SD.gpuVram).filter((v) => v.s === k).length; assert.strictEqual(cnt('unv'), 0); assert.strictEqual(cnt('sec'), 1); assert.strictEqual(cnt('pub'), 51);
+  const cnt = (k) => Object.values(SD.gpuVram).filter((v) => v.s === k).length; assert.strictEqual(cnt('unv'), 0); assert.strictEqual(cnt('sec'), 0); assert.strictEqual(cnt('pub'), 52);
 });
 
 test('メモリの割り切り: 通常・クラムシェル・割り切れない', () => {
@@ -74,8 +74,8 @@ test('GPU 設計ファイル: 書き出し→読み込みで設計とボード�
 test('公式との照合データ: 全 id が実在し、NVIDIA の公式コネクタで電力が供給できる(スロット 75W + 8 ピン 150W)。ボードの既定は公式のコネクタ・Tj は公表の最大温度', () => {
   const O = SD.gpuOfficial; const ids = new Set(SD.gpus.map((g) => g.id));
   Object.keys(O).forEach((k) => assert.ok(ids.has(k), k)); SD.gpuVerified.forEach((k) => assert.ok(ids.has(k), k));
-  assert.strictEqual(SD.gpuVerified.length, 49); assert.strictEqual(new Set(SD.gpuVerified).size, 49);
-  ['intel-arc-a580', 'intel-arc-a750', 'intel-arc-b570'].forEach((k) => assert.ok(!SD.gpuVerified.includes(k), k + ' は未照合')); assert.ok(SD.gpuVerified.includes('intel-arc-a770'));
+  assert.strictEqual(SD.gpuVerified.length, 52); assert.strictEqual(new Set(SD.gpuVerified).size, 52); SD.gpus.forEach((g) => assert.ok(SD.gpuVerified.includes(g.id), g.id + ' は公式と照合済み'));
+  
   SD.gpus.filter((g) => O[g.id] && O[g.id].conn).forEach((g) => { const o = O[g.id]; const cap = GB.SLOT_W + 75 * o.conn.pin6 + 150 * o.conn.pin8; assert.ok(cap >= g.tgpW, g.id + ' ' + cap + ' < ' + g.tgpW); if (o.src === 'nvidia') assert.ok(o.tmaxC >= 85 && o.tmaxC <= 93, g.id); });
   // AMD: 製品ページのコネクタ・推奨電源(21 SKU)
   const am = Object.keys(O).filter((k) => O[k].src === 'amd'); assert.strictEqual(am.length, 22); assert.strictEqual(am.filter((k) => O[k].reqSysW).length, 21); assert.deepStrictEqual(O['amd-rx6700xt'].conn, { pin6: 1, pin8: 1, v12: 0 }); assert.strictEqual(O['amd-rx7800xt'].reqSysW, 700); assert.strictEqual(O['amd-rx7900gre'].reqSysW, undefined);
@@ -85,7 +85,9 @@ test('公式との照合データ: 全 id が実在し、NVIDIA の公式コネ�
   const dA = GD.create({ mode: 'reproduce', base: 'amd-rx7800xt' }, all).design; const bA = GB.defaultBoard(dA, GD.evaluate(dA, all), SD); assert.ok(bA.connOfficial && bA.conn.pin8 === 2 && bA.cooler.lengthMm === 267 && bA.cooler.slots === 2.5 && bA.cooler.partial && !bA.cooler.official && bA.cooler.widthMm === 112);
   assert.strictEqual(O['nv-rtx5090'].conn.pin8, 4); assert.strictEqual(O['nv-rtx4060'].conn.pin8, 1); assert.deepStrictEqual(O['intel-arc-b580'].pcie, { gen: 4, lanes: 8 });
   // 公式と照合して直した TGP
-  assert.strictEqual(SD.gpus.find((g) => g.id === 'amd-rx6500xt').tgpW, 113); assert.strictEqual(SD.gpus.find((g) => g.id === 'amd-rx9060xt').tgpW, 160);
+  assert.strictEqual(SD.gpus.find((g) => g.id === 'amd-rx6500xt').tgpW, 113); assert.strictEqual(SD.gpus.find((g) => g.id === 'amd-rx9060xt').tgpW, 160); assert.strictEqual(SD.gpus.find((g) => g.id === 'intel-arc-a580').tgpW, 185);
+  // Intel の Graphics Clock(A750 2050・A770 2100・A580 1700・B570 2500・B580 2670)で定義がそろう
+  [['intel-arc-a750', 2050], ['intel-arc-a770', 2100], ['intel-arc-a580', 1700], ['intel-arc-b570', 2500], ['intel-arc-b580', 2670]].forEach(([id, mhz]) => assert.strictEqual(SD.gpus.find((g) => g.id === id).boostMHz, mhz, id));
   const d = GD.create({ mode: 'reproduce', base: 'nv-rtx4090' }, all).design; const ev = GD.evaluate(d, all); const b = GB.defaultBoard(d, ev, SD);
   assert.ok(b.connOfficial); assert.deepStrictEqual(b.conn, { pin6: 0, pin8: 3, v12: 0 }); assert.strictEqual(GB.evaluate(b, d, ev).connectors.capW, 525);
   const d2 = GD.create({ mode: 'reproduce', base: 'intel-arc-b580' }, all).design; const b2 = GB.defaultBoard(d2, GD.evaluate(d2, all), SD); assert.strictEqual(b2.pcieLanes, 8); assert.ok(b2.pcieOfficial && !b2.connOfficial);
@@ -182,4 +184,10 @@ test('電源ステージの効率曲線(onsemi NCP302150 のデータシート�
   // 各周波数: 最大は 10〜20A のどこか・40A では最大より下がる・周波数が高いほど全電流で効率が低い
   [500, 800, 1000].forEach((f) => { const pts = GC.STAGE_EFF[f]; const mx = Math.max(...pts.map((x) => x[1])); const at = pts.find((x) => x[1] === mx)[0]; assert.ok(at >= 10 && at <= 20, f); assert.ok(pts[pts.length - 1][1] < mx - 5, f + ' の 40A'); pts.forEach((x, i) => { if (i > 0) assert.ok(x[0] > pts[i - 1][0]); }); });
   for (let i = 0; i < 8; i++) { assert.ok(GC.STAGE_EFF[500][i][1] > GC.STAGE_EFF[800][i][1] && GC.STAGE_EFF[800][i][1] > GC.STAGE_EFF[1000][i][1]); }
+});
+
+test('dGPU 52 SKU すべてが性能モデルの ±10% 以内(Intel Arc のクロックを公式の Graphics Clock にそろえた後)', () => {
+  const rows = SD.gpus.map((g) => { const u = GP.uOf(SD.gpus, g.uarch, undefined, 'dgpu'); return GP.predict(g, u) / g.openclScore - 1; });
+  const ng = SD.gpus.filter((g, i) => Math.abs(rows[i]) > 0.1).map((g) => g.id); assert.deepStrictEqual(ng, []);
+  assert.ok(Math.max(...rows.map(Math.abs)) < 0.09, '最大誤差 ' + Math.max(...rows.map(Math.abs)));
 });

@@ -3,7 +3,7 @@
 //   シェーダー数 = ユニット数 × ユニットあたり、帯域 = バス幅 / 8 × 転送速度。スコアは js/sim/gpuperf.js のモデル(世代・区分ごとの u × 演算量・帯域の式)。
 // モード(CPU と同じ): reproduce(A 再現。パラメータはロック)/ improve(B 改良。ベースのプリセットから変更)/ mix(C 混合。演算側は A、メモリ側は B)/ new(D 新規。世代と区分を選んで一から)。
 // 対象: 仕様(シェーダー数・クロック・帯域)がそろい、ユニットの構成が分かる NVIDIA・AMD・Intel の GPU。Apple・Adreno・Mali は仕様非公開なので設計できない。
-// 面積・電力・ダイ表示は未実装(段階 2・3)。スコアの精度は gpuperf.js の学習内の値(dGPU ±10% が 52 SKU 中 51)で、外挿(学習範囲の外)は警告する。
+// 面積・電力・ダイ表示は未実装(段階 2・3)。スコアの精度は gpuperf.js の学習内の値(dGPU は 52 SKU すべてが ±10% 以内。2026-12-07 に Intel Arc のクロックを公式にそろえて 51 → 52)で、外挿(学習範囲の外)は警告する。
 (function (root) {
   'use strict';
   const GP = (root.SDS && root.SDS.gpuperf) || (typeof require !== 'undefined' ? require('../sim/gpuperf.js') : null);

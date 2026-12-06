@@ -3,6 +3,8 @@
 // openclScore: Geekbench 7 の OpenCL チャート(browser.geekbench.com/opencl-benchmarks。2026-11-20 取得。RTX 4060 = 100,000 基準。Primate Labs の集計平均 = [公表])。同名の行が 2 つある SKU は平均(note に書く)。
 // 【2026-11-29 公式との照合】NVIDIA 25 SKU(GeForce 比較ページ)・AMD 22 SKU(各製品ページ)・Intel Arc B580(製品仕様ページ)を公式と照合し、シェーダー数・バス幅・帯域・ブーストクロック(NVIDIA は 5MHz 以内)・TGP が一致した。
 //   不一致の 2 件は公式の値に直した(RX 6500 XT の TBP 107 → 113W・RX 9060 XT の TBP 150 → 160W〔16GB 版〕)。Intel Arc A580・A750・A770・B570 は未照合。詳細は data/gpuofficial.js。
+// 【2026-12-07 Intel Arc を公式の製品仕様ページと照合】A750・A770 のクロックを、Wikipedia の 2400MHz(ピーク値)から**公式の Graphics Clock(2050・2100MHz)**に直した(A580 の 1700MHz・B570 の 2500・B580 の 2670MHz は元から Graphics Clock で、Alchemist の中で定義がそろっていなかった)。A580 の TBP は 175 → 公式の 185W。
+//   直した結果、Alchemist の誤差は A580 −13.1% → −5.4%・A770 0.0% → +1.8%・A750 0.0%、dGPU 52 SKU すべてが ±10% 以内(従来は 51/52)。
 // 除外: OEM・中国向け・ノート向け・ワークステーション・Linux 系の行(Mesa・ROCm の 'Compute Engine'・NVK)。
 (function (root) {
   'use strict';
@@ -55,9 +57,9 @@
     g('amd-rx9070gre', 'Radeon RX 9070 GRE', 'RDNA 4', 3072, 2790, 432, 192, 220, 116419),
     g('amd-rx9070', 'Radeon RX 9070', 'RDNA 4', 3584, 2520, 640, 256, 220, 137112),
     g('amd-rx9070xt', 'Radeon RX 9070 XT', 'RDNA 4', 4096, 2970, 640, 256, 304, 168710),
-    g('intel-arc-a580', 'Intel Arc A580', 'Alchemist', 3072, 1700, 512, 256, 175, 85235),
-    g('intel-arc-a750', 'Intel Arc A750', 'Alchemist', 3584, 2400, 512, 256, 225, 98837),
-    g('intel-arc-a770', 'Intel Arc A770', 'Alchemist', 4096, 2400, 560, 256, 225, 109349, '16GB(17.5Gbps)の帯域。8GB 版は 512 GB/s。チャートの行の容量は不明'),
+    g('intel-arc-a580', 'Intel Arc A580', 'Alchemist', 3072, 1700, 512, 256, 185, 85235),
+    g('intel-arc-a750', 'Intel Arc A750', 'Alchemist', 3584, 2050, 512, 256, 225, 98837),
+    g('intel-arc-a770', 'Intel Arc A770', 'Alchemist', 4096, 2100, 560, 256, 225, 109349, '16GB(17.5Gbps)の帯域。8GB 版は 512 GB/s。チャートの行の容量は不明'),
     g('intel-arc-b570', 'Intel Arc B570', 'Battlemage', 2304, 2500, 380, 160, 150, 93580),
     g('intel-arc-b580', 'Intel Arc B580', 'Battlemage', 2560, 2670, 456, 192, 190, 103708, 'チャートに「Intel(R) Arc(TM)」表記(Windows。103,708)と「Intel Arc」表記(84,895)の 2 行。Windows 表記を採った'),
   ];
