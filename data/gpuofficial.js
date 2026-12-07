@@ -37,8 +37,8 @@
     'nv-rtx4090': [304, 137, 3], 'nv-rtx4080s': [304, 137, 3], 'nv-rtx4080': [304, 137, 3], 'nv-rtx4070s': [244, 112, 2], 'nv-rtx4070': [244, 112, 2], 'nv-rtx4060ti': [244, 112, 2],
     'nv-rtx3090ti': [313, 138, 3], 'nv-rtx3090': [313, 138, 3], 'nv-rtx3080ti': [285, 112, 2], 'nv-rtx3080': [285, 112, 2], 'nv-rtx3070ti': [267, 112, 2], 'nv-rtx3070': [242, 112, 2], 'nv-rtx3060ti': [242, 112, 2],
   };
-  // iGPU の仕様(CU 数・クロック)を AMD のプロセッサの製品ページと照合できた行(data/igpus.js の id)。Intel の iGPU(Arc 140V・140T・185H・B390)と SoC 内蔵 GPU は未照合
-  const igpuVerified = ['amd-610m', 'amd-680m', 'amd-740m', 'amd-760m', 'amd-780m', 'amd-780m-8700g', 'amd-860m', 'amd-880m', 'amd-890m', 'amd-8050s', 'amd-8060s'];
+  // iGPU の仕様(CU・Xe コア数とクロック)をプロセッサの製品ページと照合できた行(data/igpus.js・socgpus.js の id)。AMD = Ryzen の製品ページ(2026-12-07)・Intel = Core Ultra の製品仕様ページ(2026-12-08。258V = sku/240957・256V = 240954・268V = 240958・285H = 241747・185H = 236849・X9 388H = 245526)。Apple・Adreno・Mali は仕様が非公開
+  const igpuVerified = ['intel-arc140v', 'intel-arc140v-268v', 'intel-arc140v-256v', 'intel-arc140t', 'intel-arc185h', 'intel-arc-b390', 'amd-610m', 'amd-680m', 'amd-740m', 'amd-760m', 'amd-780m', 'amd-780m-8700g', 'amd-860m', 'amd-880m', 'amd-890m', 'amd-8050s', 'amd-8060s'];
   if (typeof window !== 'undefined') { window.SDS_DATA = window.SDS_DATA || {}; window.SDS_DATA.gpuOfficial = official; window.SDS_DATA.gpuVerified = verified; window.SDS_DATA.gpuCardFE = card; window.SDS_DATA.gpuCardAMD = cardAmd; window.SDS_DATA.igpuVerified = igpuVerified; }
   if (typeof module !== 'undefined' && module.exports) module.exports = { official, verified, card, cardAmd, igpuVerified };
 })(typeof window !== 'undefined' ? window : globalThis);
