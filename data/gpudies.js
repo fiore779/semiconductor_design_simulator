@@ -27,6 +27,11 @@
     'amd-rx9060': 'Navi 44', 'amd-rx9060xt': 'Navi 44', 'amd-rx9070gre': 'Navi 48', 'amd-rx9070': 'Navi 48', 'amd-rx9070xt': 'Navi 48',
     'intel-arc-a580': 'ACM-G10', 'intel-arc-a750': 'ACM-G10', 'intel-arc-a770': 'ACM-G10', 'intel-arc-b570': 'BMG-G21', 'intel-arc-b580': 'BMG-G21',
   };
-  if (typeof window !== 'undefined') { window.SDS_DATA = window.SDS_DATA || {}; window.SDS_DATA.gpudies = dies; window.SDS_DATA.gpuSkuDie = skuDie; }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { dies, skuDie };
+  // 【2026-12-08 公式との照合】NVIDIA のホワイトペーパー(Ada GPU Architecture v2.1〔3,856,537 バイト〕・RTX Blackwell GPU Architecture〔8,283,392 バイト〕。ユーザー許可のうえダウンロードして `pdftotext` で確認し、確認後に削除)の仕様表と比べ、
+  //   **8 ダイの面積とトランジスタ数が一致**: GA102(628.4mm²・28.3B)・GA104(392.5・17.4)・AD102(608.5・76.3)・AD103(378.6・45.9)・AD104(294.5・35.8)・GB202(750・92.2)・GB203(378・45.6)・GB205(263・31.1)。
+  //   プロセスも一致(Ampere = Samsung 8N・Ada と Blackwell = TSMC 4N〔NVIDIA カスタム。4NP ではない〕)。GB202 は報道で 744〜761mm² と割れていたが、NVIDIA の公式は 750mm²。
+  //   **未照合**: GA106・GA107・AD106・AD107・GB206・GB207(ホワイトペーパーに載っていない)・AMD(Navi 21/22/23/24・31/32/33・44/48)・Intel(ACM-G10・BMG-G21)。これらは Wikipedia のまま([二次])。
+  const dieVerified = ['GA102', 'GA104', 'AD102', 'AD103', 'AD104', 'GB202', 'GB203', 'GB205'];
+  if (typeof window !== 'undefined') { window.SDS_DATA = window.SDS_DATA || {}; window.SDS_DATA.gpudies = dies; window.SDS_DATA.gpuSkuDie = skuDie; window.SDS_DATA.dieVerified = dieVerified; }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { dies, skuDie, dieVerified };
 })(typeof window !== 'undefined' ? window : globalThis);

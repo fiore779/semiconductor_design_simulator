@@ -64,6 +64,12 @@ test('ダイのデータ: SKU → ダイが全 dGPU を覆い、ダイの種別�
   dg.filter((x) => x.node === 'Samsung 8N').forEach((x) => { const dn = x.transistorsB / x.areaMm2 * 1000; assert.ok(dn > 40 && dn < 50, x.id + ' ' + dn); });
 });
 
+test('ダイのデータの公式照合(NVIDIA ホワイトペーパー): 8 ダイの面積・トランジスタ数・プロセス', () => {
+  const want = { GA102: [628.4, 28.3, 'Samsung 8N'], GA104: [392.5, 17.4, 'Samsung 8N'], AD102: [608.5, 76.3, 'TSMC 4N'], AD103: [378.6, 45.9, 'TSMC 4N'], AD104: [294.5, 35.8, 'TSMC 4N'], GB202: [750, 92.2, 'TSMC 4N'], GB203: [378, 45.6, 'TSMC 4N'], GB205: [263, 31.1, 'TSMC 4N'] };
+  assert.deepStrictEqual(SD.dieVerified.slice().sort(), Object.keys(want).sort());
+  Object.entries(want).forEach(([id, [a, t, n]]) => { const d = SD.gpudies.find((x) => x.id === id); assert.strictEqual(d.areaMm2, a, id); assert.strictEqual(d.transistorsB, t, id); assert.strictEqual(d.node, n, id); });
+});
+
 test('電力モデル: dGPU 52 SKU の TGP が ±15% に 90% 以上入る・1 件抜きでも 85% 以上・iGPU は出さない', () => {
   const rows = SD.gpus.map((g) => PH.powerW(all, g) / g.tgpW - 1);
   assert.ok(rows.filter((e) => Math.abs(e) <= 0.15).length / rows.length >= 0.9, JSON.stringify(rows.map((e) => +e.toFixed(2))));
