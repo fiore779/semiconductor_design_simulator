@@ -70,6 +70,12 @@ test('ダイのデータの公式照合(NVIDIA ホワイトペーパー): 8 ダ�
   Object.entries(want).forEach(([id, [a, t, n]]) => { const d = SD.gpudies.find((x) => x.id === id); assert.strictEqual(d.areaMm2, a, id); assert.strictEqual(d.transistorsB, t, id); assert.strictEqual(d.node, n, id); });
 });
 
+test('AMD のトランジスタ数の公式照合(製品ページ): 9 ダイ。Navi 23 は 11.06 ≒ 11.1・Navi 31 は 57.7 ≒ 58(丸め)で、それ以外は完全一致', () => {
+  const off = { 'Navi 21': 26.8, 'Navi 22': 17.2, 'Navi 23': 11.1, 'Navi 24': 5.4, 'Navi 31': 58, 'Navi 32': 28.1, 'Navi 33': 13.3, 'Navi 44': 29.7, 'Navi 48': 53.9 };
+  assert.deepStrictEqual(SD.amdTransistorsVerified.slice().sort(), Object.keys(off).sort());
+  Object.entries(off).forEach(([id, t]) => { const d = SD.gpudies.find((x) => x.id === id); assert.ok(Math.abs(d.transistorsB - t) <= 0.35, id + ' ' + d.transistorsB + ' vs ' + t); if (!['Navi 23', 'Navi 31'].includes(id)) assert.strictEqual(d.transistorsB, t, id); });
+});
+
 test('電力モデル: dGPU 52 SKU の TGP が ±15% に 90% 以上入る・1 件抜きでも 85% 以上・iGPU は出さない', () => {
   const rows = SD.gpus.map((g) => PH.powerW(all, g) / g.tgpW - 1);
   assert.ok(rows.filter((e) => Math.abs(e) <= 0.15).length / rows.length >= 0.9, JSON.stringify(rows.map((e) => +e.toFixed(2))));
