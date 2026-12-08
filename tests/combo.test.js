@@ -177,3 +177,12 @@ test('ケース内の空気の温度: ΔT = P /(ρ・cp・Q)。風量が増え�
   assert.ok(C.caseAir({ powerW: 1076, cfm: 100, roomC: 25 }).deltaK > 2 * a.deltaK - 1e-9);
   assert.strictEqual(C.caseAir({ powerW: 538, cfm: 0, roomC: 25 }), null); assert.strictEqual(C.caseAir({ powerW: 0, cfm: 100, roomC: 25 }), null); assert.strictEqual(C.caseAir({ powerW: 538, cfm: 100, roomC: NaN }), null); assert.strictEqual(C.caseAir(null), null);
 });
+
+test('ケースファンの風量: 本数 × 最大風量 × 回転数 × 実効係数。電力は回転数の 3 乗。Noctua 3 品(公称値)', () => {
+  const FANS = require('../data/fans.js').fans; assert.strictEqual(FANS.length, 3);
+  const [a, b, c] = FANS; assert.strictEqual(a.cfm, 60.09); assert.strictEqual(a.m3h, 102.1); assert.strictEqual(b.cfm, 82.52); assert.strictEqual(c.cfm, 86.46); assert.strictEqual(c.rpmMax, 800);
+  FANS.forEach((x) => assert.ok(Math.abs(x.m3h * 0.588578 - x.cfm) < 0.1, x.id + ' m³/h と CFM が整合(1 m³/h = 0.5886 CFM)'));
+  const r = C.fanFlow({ fan: a, count: 3, speedFrac: 0.6, eff: 0.6 }); assert.ok(Math.abs(r.cfm - 3 * 60.09 * 0.6 * 0.6) < 1e-9); assert.ok(Math.abs(r.freeAirCfm - 3 * 60.09 * 0.6) < 1e-9); assert.ok(Math.abs(r.powerW - 3 * 1.2 * 0.216) < 1e-9);
+  assert.ok(C.fanFlow({ fan: a, count: 6, speedFrac: 0.6, eff: 0.6 }).cfm > 1.99 * r.cfm && C.fanFlow({ fan: a, count: 3, speedFrac: 1, eff: 0.6 }).powerW > 4.6 * r.powerW, '本数で比例・電力は回転数の 3 乗(1/0.6³ = 4.63)');
+  [{ fan: a, count: 0, speedFrac: 0.6, eff: 0.6 }, { fan: a, count: 13, speedFrac: 0.6, eff: 0.6 }, { fan: a, count: 2.5, speedFrac: 0.6, eff: 0.6 }, { fan: a, count: 3, speedFrac: 0, eff: 0.6 }, { fan: a, count: 3, speedFrac: 1.1, eff: 0.6 }, { fan: a, count: 3, speedFrac: 0.6, eff: 0 }, { count: 3, speedFrac: 0.6, eff: 0.6 }].forEach((x, i) => assert.strictEqual(C.fanFlow(x), null, 'case ' + i));
+});

@@ -49,7 +49,14 @@
     if (!pos(P) || !pos(q) || typeof room !== 'number' || !isFinite(room)) return null;
     const deltaK = P / (RHO_AIR * CP_AIR * q); return { deltaK, caseC: room + deltaK, roomC: room, cfm: o.cfm, powerW: P };
   }
-  const api = { caseAir, system, PSU_MARGIN, PSU_SIZES, REF, cpuIndex, gpuIndex, combined, sharedSplit, clampW };
+  // ケースファンの実効風量 [CFM] と電力 [W]。fan = data/fans.js の 1 品、count = 本数、speedFrac = 回転数の割合(0〜1。最大回転数に対して)、eff = 実効係数(ケースの圧損・フリーエアとの差。0〜1)。
+  //   ファンの相似則: 風量 ∝ 回転数・電力 ∝ 回転数³。実効風量 = 本数 × 公称の最大風量 × 回転数の割合 × 実効係数。**実効係数は仮置き**(ケースの中はフリーエアの公称よりずっと小さい)。不正な入力は null。
+  function fanFlow(o) {
+    const fan = o && o.fan; const n = o && o.count; const sp = o && o.speedFrac; const eff = o && o.eff;
+    if (!fan || !pos(fan.cfm) || !Number.isInteger(n) || n < 1 || n > 12 || !(sp > 0 && sp <= 1) || !(eff > 0 && eff <= 1)) return null;
+    return { cfm: n * fan.cfm * sp * eff, freeAirCfm: n * fan.cfm * sp, powerW: n * (fan.watt || 0) * Math.pow(sp, 3), count: n };
+  }
+  const api = { fanFlow, caseAir, system, PSU_MARGIN, PSU_SIZES, REF, cpuIndex, gpuIndex, combined, sharedSplit, clampW };
   if (typeof window !== 'undefined') { window.SDS = window.SDS || {}; window.SDS.combo = api; }
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

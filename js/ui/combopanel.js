@@ -32,8 +32,16 @@
     const l3 = base && base.ok && typeof base.l3MB === 'number' ? base.l3MB : 0;
     const mbI = h('input', { type: 'number', id: 'cb-mb', min: '0', step: '1', value: String(l3), style: 'width:6em' });
     const out = h('div', { id: 'cb-out', role: 'status', 'aria-live': 'polite' });
-    const roomI = h('input', { type: 'number', id: 'cb-room', value: '25', step: '1', style: 'width:5em' }); const cfmI = h('input', { type: 'number', id: 'cb-cfm', value: '100', step: '10', min: '1', style: 'width:5em' });
+    // ケースの風量: ファンの機種・本数・回転数・実効係数から計算して風量の欄に入れる(風量の欄を直接変えてもよい)
+    const FANS = (root.SDS_DATA && root.SDS_DATA.fans) || [];
+    const fanSel = h('select', { id: 'cb-fan', 'aria-label': 'ファンの機種' }, FANS.map((x) => h('option', { value: x.id, text: x.name })));
+    const cntI = h('input', { type: 'number', id: 'cb-fcnt', value: '3', min: '1', max: '12', step: '1', style: 'width:4em' }); const spdI = h('input', { type: 'number', id: 'cb-fspd', value: '60', min: '10', max: '100', step: '5', style: 'width:4em' }); const effI = h('input', { type: 'number', id: 'cb-feff', value: '0.6', min: '0.1', max: '1', step: '0.05', style: 'width:4.5em' });
+    const fanInfo = h('span', { id: 'cb-fan-info', class: 'small' });
+    const roomI = h('input', { type: 'number', id: 'cb-room', value: '25', step: '1', style: 'width:5em' }); const cfmI = h('input', { type: 'number', id: 'cb-cfm', value: '65', step: '10', min: '1', style: 'width:5em' });
+    const fromFans = () => { const fan = FANS.find((x) => x.id === fanSel.value); const ff = CB.fanFlow({ fan, count: +cntI.value, speedFrac: (+spdI.value) / 100, eff: +effI.value }); if (ff) { cfmI.value = String(Math.round(ff.cfm * 10) / 10); fanInfo.textContent = '= ' + ff.cfm.toFixed(1) + ' CFM(フリーエアの公称 ' + ff.freeAirCfm.toFixed(0) + ' CFM × 実効係数。ファン電力 ' + ff.powerW.toFixed(1) + ' W)'; } else { fanInfo.textContent = 'ファンの本数(1〜12)・回転数(%)・実効係数(0〜1)を入れてください'; } update(); };
+    [fanSel, cntI, spdI, effI].forEach((i) => i.addEventListener('change', fromFans));
     [roomI, cfmI].forEach((i) => i.addEventListener('change', () => update()));
+    { const ff0 = FANS.length ? CB.fanFlow({ fan: FANS[0], count: 3, speedFrac: 0.6, eff: 0.6 }) : null; if (ff0) { cfmI.value = String(Math.round(ff0.cfm * 10) / 10); fanInfo.textContent = '= ' + ff0.cfm.toFixed(1) + ' CFM(フリーエアの公称 ' + ff0.freeAirCfm.toFixed(0) + ' CFM × 実効係数。ファン電力 ' + ff0.powerW.toFixed(1) + ' W)'; } }
     const update = () => {
       shC.disabled = !(gpuInfo && gpuInfo.kind === 'igpu');
       const shared = shC.checked && !shC.disabled; const mb = +mbI.value;
@@ -70,7 +78,8 @@
           if (base.powerW && base.areaMm2) { const t = PHY.thermalNeed({ powerW: base.powerW, areaMm2: base.areaMm2, tAmbC: ca.caseC, tjMaxC: 100 }); if (t) rows.push(['CPU(Tj 上限 100℃・仮置き)', t.feasible ? t.rMaxKW.toFixed(3) + ' K/W 以下' : '成立しない(空気が熱すぎる)']); }
         }
         out.appendChild(h('h4', { text: 'ケース内の温度(目安)' }));
-        out.appendChild(h('div', { class: 'small' }, h('label', null, '室温 ℃ ', roomI), ' ', h('label', null, 'ケースの風量 CFM ', cfmI), '(既定の 100CFM は仮置き。ケースファンの合計の実効風量)'));
+        out.appendChild(h('div', { class: 'small' }, h('label', null, '室温 ℃ ', roomI), ' ', h('label', null, 'ケースの風量 CFM ', cfmI)));
+        out.appendChild(h('div', { class: 'small' }, 'ファンから計算: ', fanSel, ' × ', cntI, ' 本・回転数 ', spdI, '%・実効係数 ', effI, ' ', fanInfo, '(実効係数 0.6・回転数 60% は仮置き。公称はフリーエアの最大風量)'));
         out.appendChild(ca ? h('p', { id: 'cb-case', text: `ケース内の空気は室温より ${ca.deltaK.toFixed(1)}℃ 高い ${ca.caseC.toFixed(1)}℃(発熱 ${fmt(ca.powerW)}W を ${fmt(cfm)}CFM で排気)。` + (rows.length ? ' この空気で Tj 上限に収めるのに必要な冷却器の熱抵抗: ' + rows.map((x) => x[0] + ' ' + x[1]).join(' / ') + '。' : '') + ' 空気が一様に混ざる単純な見積もりで、GPU の排熱が CPU に回る影響などは含みません。' }) : h('p', { class: 'warn small', text: '風量と室温を 0 より大きい数で入れてください。' }));
       }
       out.appendChild(h('p', { text: r.diffPct == null ? '公開値ベースの総合は、CPU の公開値と GPU の公開値がそろわないので出せません。' : `公開値ベースの総合との差: ${r.diffPct >= 0 ? '+' : ''}${r.diffPct.toFixed(1)}%` }));
