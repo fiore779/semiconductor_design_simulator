@@ -40,7 +40,16 @@
     if (pos(powerW)) { const margin = powerW * PSU_MARGIN; const rec = pos(i.reqSysW) ? i.reqSysW : null; const need = Math.max(margin, rec || 0); psu = { marginW: margin, recommendedW: rec, needW: need, sizeW: PSU_SIZES.find((x) => x >= need) || null, basis: rec && rec >= margin ? 'nvidia' : 'margin' }; }
     return { powerW, areaMm2, perfPerW, igpu, notes, psu };
   }
-  const api = { system, PSU_MARGIN, PSU_SIZES, REF, cpuIndex, gpuIndex, combined, sharedSplit, clampW };
+  // ケース内の空気の温度(設計書 2026-12-09)。CPU と GPU の発熱(合計電力)をケース内の空気が排気で運ぶとして、温度上昇 ΔT = P /(ρ・cp・Q)。ρ = 1.2 kg/m³・cp = 1005 J/(kg·K)(空気の物性。標準状態)・Q = 風量(CFM → m³/s は × 0.000471947)。
+  //   室温 roomC に ΔT を足したものが、CPU・GPU の冷却器に入る空気の温度(ケース内の空気が混ざって一様と仮定。実際は GPU の排熱が CPU に回る・場所で違う)。発熱は CPU のピークと GPU の TGP の和(電源・ドライブ・メモリなどの発熱は含まない)。
+  //   風量 cfm はユーザーが入れる(ケースファンの合計の実効風量。画面の既定 100CFM は仮置き)。cfm ≤ 0・電力が正でなければ null。
+  const CFM_TO_M3S = 0.000471947; const RHO_AIR = 1.2; const CP_AIR = 1005;
+  function caseAir(o) {
+    const P = o && o.powerW; const q = o && o.cfm * CFM_TO_M3S; const room = o && o.roomC;
+    if (!pos(P) || !pos(q) || typeof room !== 'number' || !isFinite(room)) return null;
+    const deltaK = P / (RHO_AIR * CP_AIR * q); return { deltaK, caseC: room + deltaK, roomC: room, cfm: o.cfm, powerW: P };
+  }
+  const api = { caseAir, system, PSU_MARGIN, PSU_SIZES, REF, cpuIndex, gpuIndex, combined, sharedSplit, clampW };
   if (typeof window !== 'undefined') { window.SDS = window.SDS || {}; window.SDS.combo = api; }
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

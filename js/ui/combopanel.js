@@ -32,6 +32,8 @@
     const l3 = base && base.ok && typeof base.l3MB === 'number' ? base.l3MB : 0;
     const mbI = h('input', { type: 'number', id: 'cb-mb', min: '0', step: '1', value: String(l3), style: 'width:6em' });
     const out = h('div', { id: 'cb-out', role: 'status', 'aria-live': 'polite' });
+    const roomI = h('input', { type: 'number', id: 'cb-room', value: '25', step: '1', style: 'width:5em' }); const cfmI = h('input', { type: 'number', id: 'cb-cfm', value: '100', step: '10', min: '1', style: 'width:5em' });
+    [roomI, cfmI].forEach((i) => i.addEventListener('change', () => update()));
     const update = () => {
       shC.disabled = !(gpuInfo && gpuInfo.kind === 'igpu');
       const shared = shC.checked && !shC.disabled; const mb = +mbI.value;
@@ -58,6 +60,19 @@
         h('tr', null, h('td', { text: '電源容量の目安' }), h('td', { text: '' }), h('td', { text: sy.psu && sy.psu.recommendedW ? '公式の推奨 ' + fmt(sy.psu.recommendedW) + ' W' : '' }), h('th', { text: sy.psu && sy.psu.sizeW ? fmt(sy.psu.sizeW) + ' W' : '—' }))));
       if (sy.psu) out.appendChild(h('p', { class: 'small', id: 'cb-psu', text: `電源容量の目安 = 合計電力 × ${CB.PSU_MARGIN}(瞬間的な増加と負荷率の余裕。一般的な目安・仮置き)= ${fmt(sy.psu.marginW)} W と、各社の公式の推奨電源(NVIDIA の Required System Power・AMD の Minimum PSU Recommendation。${sy.psu.recommendedW ? fmt(sy.psu.recommendedW) + ' W。想定する CPU・構成は非公表' : 'NVIDIA・AMD のプリセットの GPU のときだけ'})の大きい方を、市販の容量に切り上げた値です(根拠: ${sy.psu.basis === 'nvidia' ? '公式の推奨' : '余裕の倍率'})。` }));
       out.appendChild(h('p', { class: 'small', text: '総電力は CPU のピークと dGPU の TGP の単純な和で、同時に最大になるとは限らない上限の目安です(電源容量の見積もり用)。' + (sy.notes.length ? ' ' + sy.notes.join('。') + '。' : '') }));
+      // ケース内の温度(目安): 室温・ケースの風量から、CPU・GPU の冷却器に入る空気の温度と、そこで必要な冷却器の熱抵抗
+      if (sy.powerW) {
+        const roomC = +roomI.value; const cfm = +cfmI.value; const ca = CB.caseAir({ powerW: sy.powerW, cfm, roomC });
+        const PHY = root.SDS.gpuphys; const Dd = root.SDS_DATA || {}; const rows = [];
+        if (ca && PHY) {
+          const tjGpu = (Dd.gpuOfficial && gpuInfo.id && Dd.gpuOfficial[gpuInfo.id] && Dd.gpuOfficial[gpuInfo.id].tmaxC) || 100;
+          if (r.slot === 'dgpu' && gpuInfo.powerW && gpuInfo.areaMm2) { const t = PHY.thermalNeed({ powerW: gpuInfo.powerW, areaMm2: gpuInfo.areaMm2, tAmbC: ca.caseC, tjMaxC: tjGpu }); if (t) rows.push(['GPU(Tj 上限 ' + tjGpu + '℃)', t.feasible ? t.rMaxKW.toFixed(3) + ' K/W 以下' : '成立しない(空気が熱すぎる)']); }
+          if (base.powerW && base.areaMm2) { const t = PHY.thermalNeed({ powerW: base.powerW, areaMm2: base.areaMm2, tAmbC: ca.caseC, tjMaxC: 100 }); if (t) rows.push(['CPU(Tj 上限 100℃・仮置き)', t.feasible ? t.rMaxKW.toFixed(3) + ' K/W 以下' : '成立しない(空気が熱すぎる)']); }
+        }
+        out.appendChild(h('h4', { text: 'ケース内の温度(目安)' }));
+        out.appendChild(h('div', { class: 'small' }, h('label', null, '室温 ℃ ', roomI), ' ', h('label', null, 'ケースの風量 CFM ', cfmI), '(既定の 100CFM は仮置き。ケースファンの合計の実効風量)'));
+        out.appendChild(ca ? h('p', { id: 'cb-case', text: `ケース内の空気は室温より ${ca.deltaK.toFixed(1)}℃ 高い ${ca.caseC.toFixed(1)}℃(発熱 ${fmt(ca.powerW)}W を ${fmt(cfm)}CFM で排気)。` + (rows.length ? ' この空気で Tj 上限に収めるのに必要な冷却器の熱抵抗: ' + rows.map((x) => x[0] + ' ' + x[1]).join(' / ') + '。' : '') + ' 空気が一様に混ざる単純な見積もりで、GPU の排熱が CPU に回る影響などは含みません。' }) : h('p', { class: 'warn small', text: '風量と室温を 0 より大きい数で入れてください。' }));
+      }
       out.appendChild(h('p', { text: r.diffPct == null ? '公開値ベースの総合は、CPU の公開値と GPU の公開値がそろわないので出せません。' : `公開値ベースの総合との差: ${r.diffPct >= 0 ? '+' : ''}${r.diffPct.toFixed(1)}%` }));
       if (r.shared && r.split) out.appendChild(h('p', { class: 'small', text: `キャッシュ共有: 共有容量 ${fmt(mb, 1)} MB を半分ずつ。CPU は L3 ${fmt(r.split.cpuMB, 1)} MB で再評価(共有なしの CPU: ST ${fmt(base.st)}・MT ${fmt(base.mt)})。GPU 側は ${fmt(r.split.gpuMB, 1)} MB だが、GPU のモデルにキャッシュ容量の項がなく、GPU スコアには反映していない。` }));
     };

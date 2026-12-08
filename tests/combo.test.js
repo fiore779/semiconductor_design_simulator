@@ -168,3 +168,12 @@ test('9700X の内蔵 iGPU(Radeon 610M): 総合スコアには推定ではなく
   const b = GP.selectionInfo(GP.activeSelection('amd-zen4-7840hs')); assert.ok(!b.usePub && b.pred > 20000 && b.pred < 30000);
   const r = GP.buildRows(globalThis.SDS_DATA.gpus, globalThis.SDS_DATA.igpus).find((x) => x.id === 'amd-610m'); assert.ok(r.outOfRange && !r.ok && !r.selfOnly || r.outOfRange);
 });
+
+test('ケース内の空気の温度: ΔT = P /(ρ・cp・Q)。風量が増えると下がり、発熱が増えると上がる。不正な入力は null', () => {
+  const a = C.caseAir({ powerW: 538, cfm: 100, roomC: 25 });
+  const q = 100 * 0.000471947; assert.ok(Math.abs(a.deltaK - 538 / (1.2 * 1005 * q)) < 1e-9, '' + a.deltaK); assert.ok(a.deltaK > 8 && a.deltaK < 10, '約 9.5℃');
+  assert.ok(Math.abs(a.caseC - (25 + a.deltaK)) < 1e-12);
+  assert.ok(C.caseAir({ powerW: 538, cfm: 200, roomC: 25 }).deltaK < a.deltaK / 1.99 && C.caseAir({ powerW: 538, cfm: 200, roomC: 25 }).deltaK > a.deltaK / 2.01, '風量 2 倍で半分');
+  assert.ok(C.caseAir({ powerW: 1076, cfm: 100, roomC: 25 }).deltaK > 2 * a.deltaK - 1e-9);
+  assert.strictEqual(C.caseAir({ powerW: 538, cfm: 0, roomC: 25 }), null); assert.strictEqual(C.caseAir({ powerW: 0, cfm: 100, roomC: 25 }), null); assert.strictEqual(C.caseAir({ powerW: 538, cfm: 100, roomC: NaN }), null); assert.strictEqual(C.caseAir(null), null);
+});
