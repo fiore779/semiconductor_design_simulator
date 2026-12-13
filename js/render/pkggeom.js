@@ -230,6 +230,22 @@
   }
   const DECOR_H = 0.7; // 飾りダイの高さ(通常のダイの厚みに対する比)
 
+  // 基板の裏面の接点(ランド)の格子。縁から LAND_EDGE 内側・中央の 28% は空ける(実物の LGA の中央の抜きを模す)。ピッチ 1.0mm 以上(1 辺 60 個を超えないよう広げる)
+  const LAND_H = 0.14; const LAND_EDGE = 1.2; const LAND_VOID = 0.28;
+  function landGrid(sub) {
+    const w = sub.x1 - sub.x0 - 2 * LAND_EDGE; const d = sub.z1 - sub.z0 - 2 * LAND_EDGE;
+    if (!(w > 2 && d > 2)) return [];
+    const pitch = Math.max(1.0, w / 60, d / 60); const sz = pitch * 0.62;
+    const nx = Math.floor(w / pitch); const nz = Math.floor(d / pitch);
+    const ox = sub.cx - (nx - 1) * pitch / 2; const oz = sub.cz - (nz - 1) * pitch / 2; const out = [];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const cx = ox + i * pitch; const cz = oz + j * pitch;
+      if (Math.abs(cx - sub.cx) < sub.w * LAND_VOID / 2 && Math.abs(cz - sub.cz) < sub.d * LAND_VOID / 2) continue;
+      out.push({ x0: cx - sz / 2, z0: cz - sz / 2, x1: cx + sz / 2, z1: cz + sz / 2 });
+    }
+    return out;
+  }
+
   // 描画対象全体の外接球(カメラの注視点・距離・パンの制限に使う)。頂点は作らない。
   function designBounds(design) {
     const dies = ((design && design.dies) || []).concat(decorOf(design), stackOf(design), footprintOf(design));
@@ -238,7 +254,7 @@
     const ihsTop = UF_H + dieT + 2 * bh + IHS_TIM_GAP + IHS_PLATE_T + (stackOf(design).length ? dieT * STACK_EXTRA : 0);
     return {
       cx: sub.cx, cy: (ihsTop - sub.thickness) / 2, cz: sub.cz, radius: 0.5 * Math.sqrt(sub.w * sub.w + sub.d * sub.d + (ihsTop + sub.thickness) * (ihsTop + sub.thickness)),
-      box: { x0: sub.x0, x1: sub.x1, z0: sub.z0, z1: sub.z1, y0: -sub.thickness, y1: ihsTop }, // 基板〜蓋の外接直方体(初期カメラを画面いっぱいに合わせる用)
+      box: { x0: sub.x0, x1: sub.x1, z0: sub.z0, z1: sub.z1, y0: -sub.thickness - LAND_H, y1: ihsTop }, // 基板〜蓋の外接直方体(初期カメラを画面いっぱいに合わせる用)
     };
   }
 
@@ -277,6 +293,9 @@
     // 基板
     const sc = SUB_COLORS[sub.id] || SUB_COLORS.organic;
     opaque.box(sub.x0, -sub.thickness, sub.z0, sub.x1, 0, sub.z1, withA(sc), MAT.SUB_SIDE, { bottom: true }, { topColor: withA(sc), topMat: MAT.SUB_TOP, sideColor: withA(COL.subSide) });
+
+    // 基板の裏面の接点(LGA のランドを模した金色の四角。下から見たときに見える。個数は基板の大きさから決める模式で、実機のピン配置ではない)
+    landGrid(sub).forEach((l) => opaque.box(l.x0, -sub.thickness - LAND_H, l.z0, l.x1, -sub.thickness, l.z1, withA(COL.capGold), MAT.GOLD, { top: false, bottom: true }));
 
     dies.forEach((die) => {
       const lift = lifts[die.id] || 0;
@@ -514,7 +533,7 @@
 
   const api = {
     FOV, PITCH_MIN, PITCH_MAX, VERTEX_FLOATS, MAT, UF_H, IHS_MODES, SUBSTRATE_STYLE, PRESETS, COL,
-    decorOf, stackOf, footprintOf, substrateMinOf, displayDesign, AMD_DIE_SCALE, liftsOf, STACK_TOP, DECOR_H, UNDERLAY_H, diesBounds, designBounds, dieThickness, blockHeight, substrateSize, ihsRect, capacitorLayout, capSpecOf, capacitorNote, createMesh, buildScene,
+    landGrid, LAND_H, decorOf, stackOf, footprintOf, substrateMinOf, displayDesign, AMD_DIE_SCALE, liftsOf, STACK_TOP, DECOR_H, UNDERLAY_H, diesBounds, designBounds, dieThickness, blockHeight, substrateSize, ihsRect, capacitorLayout, capSpecOf, capacitorNote, createMesh, buildScene,
     rayBox, pickTop, fitDistance, createCamera, orbit, zoom, pan, eyeOf, cameraAxes, cameraMatrices, screenRay, project,
   };
   root.SDS = root.SDS || {}; root.SDS.render = root.SDS.render || {}; root.SDS.render.pkggeom = api;

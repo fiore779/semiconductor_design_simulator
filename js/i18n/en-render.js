@@ -20,7 +20,7 @@
     '、ブロック ${1} 個。${2}${3}。${4}。矢印キーで選択の枠を移動、Shift と矢印キーで回転、プラスとマイナスで拡大縮小、Esc で選択解除。編集は 2D 表示で行います。': ', ${1} block(s). ${2}${3}. ${4}. Arrow keys move the selection frame, Shift with arrow keys rotates, plus and minus zoom, Esc clears the selection. Edit in the 2D view.',
     '(面積未取得・仮寸法)': '(area not obtained, provisional size)', '⇄ = 移植した部品': '⇄ = ported part', '薄い色 = 面積未取得': 'Pale color = area not obtained',
     // ---- viewhost ----
-    '表示': 'Show', '半透明': 'Translucent', '非表示': 'Hide', 'ドラッグ=回転 / ホイール=拡大縮小 / 右ドラッグ・Shift+ドラッグ=移動 / 矢印キー=回転、+ −=拡大縮小': 'Drag = rotate / wheel = zoom / right-drag or Shift+drag = pan / arrow keys = rotate, + − = zoom',
+    '表示': 'Show', '半透明': 'Translucent', '非表示': 'Hide', 'ドラッグ=回転 / ホイール・2 本指のピンチ=拡大縮小 / 右ドラッグ・Shift+ドラッグ・2 本指のスライド=移動 / 矢印キー=回転、+ −=拡大縮小': 'Drag = rotate / wheel or two-finger pinch = zoom / right-drag, Shift+drag or two-finger slide = pan / arrow keys = rotate, + − = zoom',
     'ブロックのドラッグ=移動、ハンドル=サイズ変更(編集はこの 2D 表示で)': 'Drag a block = move, handle = resize (edit in this 2D view)', 'ダイビューの表示方式とカメラ': 'Die view mode and camera', '3D 表示': '3D view', '2D 編集': '2D edit', '3D 表示 / 2D 編集の切替': 'Switch between 3D view and 2D edit',
     'カメラ': 'Camera', '上から': 'Top', '斜め': 'Oblique', '横から': 'Side', '下から': 'Bottom', 'リセット': 'Reset', 'ヒートスプレッダ(金属の蓋)の表示': 'Show the heat spreader (metal lid)', '蓋: ': 'Lid: ',
     'ラベル(ブロック名・ダイ名・寸法)を表示': 'Show labels (block name, die name, size)', 'ラベル ': 'Labels ', '表示の注記': 'Display notes', '3D 表示を開始できなかったため 2D 表示です': 'Showing 2D because the 3D view could not start', '${1} 表示に切り替えられませんでした': 'Could not switch to the ${1} view',

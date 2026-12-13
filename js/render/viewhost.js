@@ -11,7 +11,7 @@
   const LS_LABELS = 'sds.view.labels'; // '1' 表示(既定)/ '0' 非表示
   const BAR_H = 36;
   const IHS_LABELS = { solid: '表示', glass: '半透明', off: '非表示' };
-  const HINT_3D = 'ドラッグ=回転 / ホイール=拡大縮小 / 右ドラッグ・Shift+ドラッグ=移動 / 矢印キー=回転、+ −=拡大縮小';
+  const HINT_3D = 'ドラッグ=回転 / ホイール・2 本指のピンチ=拡大縮小 / 右ドラッグ・Shift+ドラッグ・2 本指のスライド=移動 / 矢印キー=回転、+ −=拡大縮小';
   const HINT_2D = 'ブロックのドラッグ=移動、ハンドル=サイズ変更(編集はこの 2D 表示で)';
 
   function createViewHost(container, handlers, opts) {

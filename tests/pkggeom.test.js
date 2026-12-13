@@ -71,7 +71,7 @@ test('buildScene: 頂点数は 3 の倍数・範囲内・三角形の向きが�
       for (let i = 0; i < arr.length; i += FL) {
         assert.ok(arr[i] >= s.sub.x0 - E && arr[i] <= s.sub.x1 + E, `x ${arr[i]}`);
         assert.ok(arr[i + 2] >= s.sub.z0 - E && arr[i + 2] <= s.sub.z1 + E, `z ${arr[i + 2]}`);
-        assert.ok(arr[i + 1] >= -s.sub.thickness - E && arr[i + 1] <= s.ihsTop + E, `y ${arr[i + 1]}`);
+        assert.ok(arr[i + 1] >= -s.sub.thickness - G.LAND_H - E && arr[i + 1] <= s.ihsTop + E, `y ${arr[i + 1]}`);
       }
       eachTri(arr, (p, n) => {
         const c = M.cross(M.sub(p[1], p[0]), M.sub(p[2], p[0]));
@@ -264,4 +264,12 @@ test('buildScene: package.lid が false(蓋なしの製品。ダイがむき出�
     assert.strictEqual(vcount(s.opaque), vcount(G.buildScene(d, { ihsMode: 'off' }).opaque), `${ihsMode}: 不透明の蓋も無い(蓋なしの表示と同じ)`);
   });
   assert.ok(G.buildScene(d, { ihsMode: 'glass' }).glass.length > 0, '蓋ありの既定は半透明の蓋を描く');
+});
+
+test('裏面の接点: ランドが基板の内側・中央を空けて並び、個数に上限がある', () => {
+  const sub = G.substrateSize([{ x: 0, y: 0, widthMm: 12, heightMm: 12 }]);
+  const l = G.landGrid(sub);
+  assert.ok(l.length > 20 && l.length < 60 * 60);
+  l.forEach((r) => assert.ok(r.x0 >= sub.x0 && r.x1 <= sub.x1 && r.z0 >= sub.z0 && r.z1 <= sub.z1));
+  assert.ok(!l.some((r) => Math.abs((r.x0 + r.x1) / 2 - sub.cx) < 0.5 && Math.abs((r.z0 + r.z1) / 2 - sub.cz) < 0.5));
 });

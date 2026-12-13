@@ -580,7 +580,15 @@
 
     // ---- 入力 ----
     function pos(e) { const r = glCanvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    // スマホ: 2 本の指のピンチで拡大縮小、2 本の指の平行移動でパン
+    const touches = new Map(); let pinch = null;
+    function pinchState() { const a = Array.from(touches.values()); return { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), mx: (a[0].x + a[1].x) / 2, my: (a[0].y + a[1].y) / 2 }; }
     function onPointerDown(e) {
+      if (e.pointerType === 'touch') {
+        touches.set(e.pointerId, pos(e));
+        if (touches.size === 2) { drag = null; pinch = pinchState(); try { glCanvas.setPointerCapture(e.pointerId); } catch (err) { /* 無視 */ } e.preventDefault(); return; }
+        if (touches.size > 2) return;
+      }
       if (drag) return;
       if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
       const p = pos(e);
@@ -593,6 +601,13 @@
     }
     function onPointerMove(e) {
       const p = pos(e);
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, p);
+      if (pinch && touches.size === 2 && cam) {
+        const n = pinchState();
+        if (pinch.d > 1 && n.d > 1) cam = G.zoom(cam, pinch.d / n.d);
+        cam = G.pan(cam, n.mx - pinch.mx, n.my - pinch.my, cssH, currentBounds());
+        pinch = n; invalidate(); return;
+      }
       if (heatActive()) { hover = p; invalidate(); } else if (hover) { hover = null; invalidate(); }
       if (!drag || e.pointerId !== drag.id || !cam) return;
       if (!drag.moved && Math.abs(p.x - drag.sx) + Math.abs(p.y - drag.sy) < 3) return;
@@ -603,6 +618,7 @@
       invalidate();
     }
     function endDrag(e, cancelled) {
+      if (touches.delete(e.pointerId) && pinch) { pinch = null; if (drag && drag.id === e.pointerId) drag = null; return; }
       if (!drag || e.pointerId !== drag.id) return;
       const d = drag; drag = null;
       try { glCanvas.releasePointerCapture(e.pointerId); } catch (err) { /* 無視 */ }
