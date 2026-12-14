@@ -675,7 +675,18 @@
     const CURSORS = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' };
     function setCursor(c) { if (c !== hoverCursor) { hoverCursor = c; glCanvas.style.cursor = c; } }
 
+    // スマホ: 2 本指のピンチで拡大縮小(指の中点が基準)、2 本指の平行移動でパン。ブロックの移動中に 2 本目が触れたら、その移動は取り消す
+    const touches = new Map(); let pinch = null;
+    function pinchState() { const a = Array.from(touches.values()); return { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), mx: (a[0].x + a[1].x) / 2, my: (a[0].y + a[1].y) / 2 }; }
     function onPointerDown(e) {
+      if (e.pointerType === 'touch') {
+        touches.set(e.pointerId, pos(e));
+        if (touches.size === 2) {
+          if (drag) { const id0 = drag.id; const t0 = touches.get(id0); endDrag({ pointerId: id0 }, true); if (t0) touches.set(id0, t0); }
+          pinch = pinchState(); try { glCanvas.setPointerCapture(e.pointerId); } catch (err) { /* 無視 */ } e.preventDefault(); return;
+        }
+        if (touches.size > 2) return;
+      }
       if (drag) return;
       const p = pos(e);
       glCanvas.focus({ preventScroll: true });
@@ -726,6 +737,13 @@
 
     function onPointerMove(e) {
       const p = pos(e);
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, p);
+      if (pinch && touches.size === 2) {
+        const n = pinchState();
+        if (pinch.d > 1 && n.d > 1) view = geom.zoomAt(view, n.mx, n.my, n.d / pinch.d);
+        view = geom.panBy(view, n.mx - pinch.mx, n.my - pinch.my);
+        pinch = n; invalidate(); return;
+      }
       if (heatActive()) { hover = p; invalidate(); } else if (hover) hover = null;
       if (!drag) {
         if (viewMode !== 'place') { setCursor(spaceDown ? 'grab' : 'default'); return; }
@@ -744,6 +762,7 @@
     }
 
     function endDrag(e, cancelled) {
+      if (touches.delete(e.pointerId) && pinch) { pinch = null; return; }
       if (!drag || e.pointerId !== drag.id) return;
       const d = drag; drag = null;
       try { glCanvas.releasePointerCapture(e.pointerId); } catch (err) { /* 無視 */ }
