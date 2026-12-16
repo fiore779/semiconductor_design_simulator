@@ -308,11 +308,12 @@
   // メモリ構成(種別と速度 MT/s)。そのチップの選択肢(SDS_DATA.memory)にあるものだけ。メモリ固定・混合は不可。再現モードでも可(2026-11-18)
   // oc=true は対応最大を超えるメモリ OC(DDR4 / DDR5 のみ。選択に oc:true の印を付ける)
   // imc = 入れ替えたメモリコントローラの id(省略 = 元のチップのまま。旧世代のチップは imc が必須)
-  function setMemory(design, type, mts, oc, imc) {
+  function setMemory(design, type, mts, oc, imc, ch) {
     if (!design.cfg) return fail('編集用のパラメータがありません');
     const M = memoryApi();
     const sel = oc === true ? { type, mts, oc: true } : { type, mts };
     if (imc) sel.imc = imc;
+    if (ch) sel.ch = ch; // チャネル数(省略 = コントローラの全チャネル)
     const { cm, vd } = presetMem(design);
     const bad = M ? M.check(design.presetId, sel, cm, vd) : 'メモリのモジュールがありません';
     if (bad) return fail(bad);
@@ -729,7 +730,7 @@
     if (ref && d.baseCfg && typeof d.baseCfg === 'object' && (d.baseCfg.mem !== undefined || (d.cfg && d.cfg.mem !== undefined))) {
       d.baseCfg.mem = ref; // 常に基準(キーの順序も揃える。cfg との比較は JSON の文字列比較)
       const c = d.cfg && d.cfg.mem;
-      if (c) { d.cfg.mem = c.oc === true ? { type: c.type, mts: c.mts, oc: true } : { type: c.type, mts: c.mts }; if (typeof c.imc === 'string') d.cfg.mem.imc = c.imc; }
+      if (c) { d.cfg.mem = c.oc === true ? { type: c.type, mts: c.mts, oc: true } : { type: c.type, mts: c.mts }; if (typeof c.imc === 'string') d.cfg.mem.imc = c.imc; if (c.ch !== undefined) d.cfg.mem.ch = c.ch; }
       else if (d.cfg && typeof d.cfg === 'object') d.cfg.mem = { type: ref.type, mts: ref.mts }; // cfg に選択が無ければ基準
     }
     fixLegacyL3(d, null);
@@ -901,7 +902,7 @@
     if (c.mem !== undefined) {
       const m = c.mem; const M = memoryApi();
       if (m === null || typeof m !== 'object' || Array.isArray(m)) return `${name}: mem の形式が違います`;
-      if (Object.keys(m).some((k) => k !== 'type' && k !== 'mts' && k !== 'oc' && k !== 'imc')) return `${name}: mem に不明な項目があります`;
+      if (Object.keys(m).some((k) => k !== 'type' && k !== 'mts' && k !== 'oc' && k !== 'imc' && k !== 'ch')) return `${name}: mem に不明な項目があります`;
       const pm = presetMemOf(presetId);
       const bad = M ? M.check(presetId, m, pm.cm, pm.vd) : 'メモリ構成を検証できません';
       if (bad) return `${name}: mem: ${bad}`;

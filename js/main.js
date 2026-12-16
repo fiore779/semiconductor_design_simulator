@@ -137,7 +137,7 @@
   }
   function renderParamsPanel() {
     if (isMix()) { clear($('params')); return; }
-    PM.renderParams($('params'), design, { onCount: (t, v, i) => onParamEdit('count', t, v, i), onClock: (t, v, i) => onParamEdit('clock', t, v, i), onL3: (v, i) => onParamEdit('l3', null, v, i), onMemory: onMemoryEdit, onMemoryCtrl: onMemoryCtrlEdit, onMemoryGb: onMemoryGbEdit, onMemoryUi: renderParamsPanel, onUnlock }, paramMsgs);
+    PM.renderParams($('params'), design, { onCount: (t, v, i) => onParamEdit('count', t, v, i), onClock: (t, v, i) => onParamEdit('clock', t, v, i), onL3: (v, i) => onParamEdit('l3', null, v, i), onMemory: onMemoryEdit, onMemoryCtrl: onMemoryCtrlEdit, onMemoryCh: onMemoryChEdit, onMemoryGb: onMemoryGbEdit, onMemoryUi: renderParamsPanel, onUnlock }, paramMsgs);
   }
   const peakOf = (d) => { const p = d && ctx.presets.find((q) => q.id === d.presetId); return (p && p.power && p.power.peak) || null; };
   const rangeOf = (d) => { const p = d && ctx.presets.find((q) => q.id === d.presetId); return (p && p.power && p.power.range) || null; };
@@ -301,11 +301,23 @@
     const cur = design.cfg && design.cfg.mem;
     if (cur && cur.type === type && cur.mts === mts && (cur.oc === true) === (oc === true)) { paramMsgs = {}; renderParamsPanel(); return; }
     const imc = cur && cur.imc ? cur.imc : undefined;
-    const res = DS.setMemory(design, type, mts, oc === true, imc);
+    const MEMs = window.SDS.sim.memory; const opt = MEMs.optionsOf(design.presetId, imc);
+    const ch = cur && cur.ch && opt && MEMs.channelChoices(opt.bits, type).includes(cur.ch) ? cur.ch : undefined; // 種別・速度を変えてもチャネル数は保つ(選べない種別なら全チャネル)
+    const res = DS.setMemory(design, type, mts, oc === true, imc, ch);
     if (!res.ok) { paramMsgs = { memory: res.reason }; renderParamsPanel(); return; }
     const MEM = window.SDS.sim.memory;
     const before = cur ? PF.fmtParamValue({ id: 'memory' }, MEM.label(cur)) : '基準';
     if (!commit(res.design, PF.editLabel('memory', null, before, MEM.label(res.design.cfg.mem)), false)) renderParamsPanel();
+  }
+  // チャネル数の選択(2026-12-17)。null = 全チャネル
+  function onMemoryChEdit(ch) {
+    if (!design) return;
+    const cur = design.cfg && design.cfg.mem; const MEM = window.SDS.sim.memory;
+    if (!cur || (cur.ch || null) === ch) { paramMsgs = {}; renderParamsPanel(); return; }
+    const res = DS.setMemory(design, cur.type, cur.mts, cur.oc === true, cur.imc, ch);
+    if (!res.ok) { paramMsgs = { memory: res.reason }; renderParamsPanel(); return; }
+    paramMsgs = {};
+    if (!commit(res.design, PF.editLabel('memory', null, MEM.label(cur), MEM.label(res.design.cfg.mem)), false)) renderParamsPanel();
   }
   // メモリコントローラの入れ替え(2026-12-16)。null で元のチップに戻す。選択肢に無いもの・ロック中は design.js が断る
   function onMemoryCtrlEdit(imcId) {

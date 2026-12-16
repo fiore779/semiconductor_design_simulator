@@ -80,3 +80,18 @@ test('Xiaomi XRING O3: プリセットが評価でき、GB7 の実測値と iGPU
   assert.strictEqual(require('../data/socgpus.js').presetIgpu['xiaomi-xring-o3'].igpuId, 'xiaomi-g2ultranx-mc16');
   assert.ok(global.SDS_DATA.gb7Scores.some((s) => s.name === 'Xiaomi XRING O3' && s.single === 2833 && s.multi === 10517));
 });
+
+test('チャネル数(2026-12-17): DDR だけ 1ch に減らせる。帯域が半分になり MT が下がる。保存・差分に残る', () => {
+  assert.deepStrictEqual(M.channelChoices(128, 'DDR5'), [1]);
+  assert.deepStrictEqual(M.channelChoices(512, 'DDR4'), [1, 2, 4]);
+  assert.deepStrictEqual(M.channelChoices(128, 'LPDDR5X'), []);
+  const d0 = impr('intel-rpl-14900k');
+  const r = DS.setMemory(d0, 'DDR5', 5600, false, undefined, 1); assert.ok(r.ok, r.reason);
+  const e = ev(r.design);
+  assert.strictEqual(e.memory.ch, 1); assert.strictEqual(e.memory.bits, 64); assert.ok(Math.abs(e.memory.bwRatio - 0.5) < 1e-9);
+  assert.ok(e.mt.score < ev(d0).mt.score);
+  assert.ok(DF.paramDiff(r.design).some((x) => x.id === 'memory' && /1ch/.test(x.after)));
+  const p = DS.parse(JSON.stringify(r.design)); assert.ok(p.ok, p.reason); assert.strictEqual(p.design.cfg.mem.ch, 1);
+  assert.ok(!DS.setMemory(d0, 'DDR5', 5600, false, undefined, 2).ok, '全チャネルは未指定');
+  assert.ok(!DS.setMemory(impr('intel-mtl-185h'), 'LPDDR5X', 7467, false, undefined, 1).ok, 'LPDDR は固定');
+});

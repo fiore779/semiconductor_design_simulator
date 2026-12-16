@@ -78,6 +78,7 @@
       box.appendChild(select('pf-mem-speed', '速度 (MT/s)', speedOpts, speedValue(v.sel), false, (val) => {
         const oc = /^oc/.test(val); cb.onMemory(v.sel.type, Number(val.replace(/^oc/, '')), oc);
       }));
+      if (v.chChoices.length) box.appendChild(select('pf-mem-ch', 'チャネル数', [{ value: '', text: `${v.fullBits / 64}(全チャネル・${v.fullBits} bit)` }].concat(v.chChoices.map((n) => ({ value: String(n), text: `${n}(${n * 64} bit)` }))), v.ch ? String(v.ch) : '', false, (val) => cb.onMemoryCh(val ? Number(val) : null)));
       // メモリ OC(既定オフ)。オンのときだけ OC の速度を足す。DDR4 / DDR5 のみ
       if (v.ocAvailable) {
         box.appendChild(h('div', { class: 'pfield' }, h('label', { for: 'pf-mem-oc' }, 'メモリ OC'), h('div', { class: 'pinput' },
@@ -89,6 +90,7 @@
           } }))));
       }
       box.appendChild(h('p', { class: 'small', text: `理論帯域 ${v.bwGBs.toFixed(1)} GB/s(基準 ${v.refLabel}: ${v.refBwGBs.toFixed(1)} GB/s、${v.bits} bit)` }));
+      if (v.ch) box.appendChild(h('p', { class: 'small warn-note', text: `${v.ch} チャネルに減らしています。影響は帯域の係数だけで見積もります(確度:低)。${v.bwGBs / v.refBwGBs < 0.6 ? '帯域が基準の 0.6 倍未満で、感度を当てた実測の範囲の外(外挿)です。' : ''}` }));
       if (v.imc) box.appendChild(h('p', { class: 'small warn-note', text: `メモリコントローラ入れ替え済み: ${v.imcName}(${v.bits} bit)。${v.capped ? `帯域の比 ${v.bwRaw.toFixed(2)} 倍は実測の範囲を超えるため、評価は 2 倍で頭打ち。` : ''}面積・電力は反映していません(未取得)` }));
       memNotes.push(h('p', { class: 'small', text: v.imcNote }));
       memNotes.push(h('p', { class: 'small', text: `対応: ${v.srcText}` }), h('p', { class: 'small', text: v.ocNote }));

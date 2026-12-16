@@ -129,6 +129,7 @@
     const ocAvailable = opts.options.some((x) => x.ocSpeeds.length > 0);
     const showOc = !!(ocOn || m.oc) && !!o && o.ocSpeeds.length > 0;
     return {
+      ch: m.ch || null, chChoices: M.channelChoices(opts.bits, m.selection.type), fullBits: opts.bits,
       controllers: M.controllersFor(design.presetId), imc: m.imc ? m.imc.id : null, imcName: m.imc ? m.imc.name : null, capped: !!m.capped, bwRaw: m.bwRaw, imcNote: IMC_NOTE,
       kind: 'select', selectable: !!(mode && mode.clockEditable), locked: false, single: opts.options.length === 1,
       types: opts.options.map((x) => ({ type: x.type, srcText: `${SRC_TEXT[x.s] || x.s}: ${x.src}`, max: x.max, ocCapable: x.ocSpeeds.length > 0 })),

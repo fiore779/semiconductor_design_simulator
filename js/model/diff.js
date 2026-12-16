@@ -24,7 +24,7 @@
     // baseCfg に mem が無い(古い設計)ときは、そのチップの基準構成を元とみなす
     const MEM = memApi();
     const mn = design.cfg.mem; const mb = design.baseCfg.mem || (MEM && design.presetId ? (MEM.baseRefOf ? MEM.baseRefOf(design.presetId) : MEM.refOf(design.presetId)) : null);
-    if (mb && mn && (mb.type !== mn.type || mb.mts !== mn.mts || (mb.oc === true) !== (mn.oc === true) || (mb.imc || null) !== (mn.imc || null))) out.push({ id: 'memory', label: 'メモリ構成', before: MEM.label(mb), after: MEM.label(mn), unit: '' });
+    if (mb && mn && (mb.type !== mn.type || mb.mts !== mn.mts || (mb.oc === true) !== (mn.oc === true) || (mb.imc || null) !== (mn.imc || null) || (mb.ch || null) !== (mn.ch || null))) out.push({ id: 'memory', label: 'メモリ構成', before: MEM.label(mb), after: MEM.label(mn), unit: '' });
     return out;
   }
 

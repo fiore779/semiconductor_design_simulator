@@ -24,7 +24,7 @@
   const tableOf = () => (root.SDS_DATA && root.SDS_DATA.memory) || {};
   const entry = (presetId) => (typeof presetId === 'string' && Object.prototype.hasOwnProperty.call(tableOf(), presetId) ? tableOf()[presetId] : null);
 
-  const label = (sel) => { if (!sel) return '—'; const c = sel.imc ? ctrlOf(sel.imc) : null; if (sel.type === 'FSB') return `FSB ${sel.mts} MT/s(メモリはチップセット側)`; return `${sel.type}-${sel.mts}${sel.oc ? ' OC' : ''}${c ? `(メモコン: ${c.name})` : ''}`; };
+  const label = (sel) => { if (!sel) return '—'; const c = sel.imc ? ctrlOf(sel.imc) : null; if (sel.type === 'FSB') return `FSB ${sel.mts} MT/s(メモリはチップセット側)`; return `${sel.type}-${sel.mts}${sel.oc ? ' OC' : ''}${sel.ch ? ` ${sel.ch}ch` : ''}${c ? `(メモコン: ${c.name})` : ''}`; };
   // 実効の帯域。LPDDR6 は 24 bit × バースト 24 のうちペイロードが 512/576 = 8/9(XRING O3 の公表 113.8GB/s = 10667 × 96 / 8 × 8/9 [二次] で確認)。ほかの種別は 1
   const PAYLOAD = { LPDDR6: 8 / 9 };
   const bandwidthGBs = (mts, bits, type) => ((mts * bits) / 8 / 1000) * (PAYLOAD[type] || 1);
@@ -103,6 +103,11 @@
   }
   const refOf = (presetId) => { const e = entry(presetId); return e ? { type: e.ref.type, mts: e.ref.mts } : null; };
 
+  // チャネル数の選択(2026-12-17)。DIMM の DDR だけ(LPDDR はパッケージ・基板に直付けで固定)。1 チャネル = 64 bit。コントローラの全チャネルより少ない数だけを返す(省略 = 全チャネル)
+  function channelChoices(bits, type) {
+    if (!/^DDR/.test(String(type)) || !(bits >= 128) || bits % 64 !== 0) return [];
+    return [1, 2, 4].filter((n) => n * 64 < bits);
+  }
   // 選択の検証。問題があれば日本語の理由、なければ null。oc は true か未指定のみ(false は不可 = 表現を 1 通りにする)
   function check(presetId, sel, cfgMemory, vendor) {
     if (!baseFor(presetId, cfgMemory, vendor)) return 'このチップはメモリ構成を選べません(メモリが SoC に固定、または混合設計です)';
@@ -112,6 +117,7 @@
     if (!e) return 'このチップ(旧世代)は、メモリコントローラを入れ替えたときだけメモリ構成を選べます';
     if (e.error) return e.error;
     if (sel.oc !== undefined && sel.oc !== true) return 'メモリ構成の oc は true か未指定にしてください';
+    if (sel.ch !== undefined && !channelChoices(e.bits, sel.type).includes(sel.ch)) return `チャネル数 ${sel.ch} は選べません(${sel.type} で選べる数: ${channelChoices(e.bits, sel.type).join('・') || 'なし'}。全チャネルは未指定)`;
     const o = e.options.find((x) => x.type === sel.type);
     if (!o) return `このチップは ${sel.type} に対応していません(対応: ${e.options.map((x) => x.type).join('、')})`;
     if (sel.oc) {
@@ -138,9 +144,10 @@
     if (!isSel(sel) || check(id, sel, cm, vd)) { invalid = invalid || sel != null; sel = e.ref; e = e.imc ? effEntry(id, null, cm, vd) || e : e; } // 不正な選択は基準構成として扱う(parse が拒否するので通常は来ない)
     const oc = sel.oc === true;
     const imc = e.imc || null;
-    const isRef = !oc && !imc && sel.type === e.ref.type && sel.mts === e.ref.mts;
+    const ch = sel.ch || null; const bits = ch ? ch * 64 : e.bits;
+    const isRef = !oc && !imc && !ch && sel.type === e.ref.type && sel.mts === e.ref.mts;
     const refBits = e.refBits || e.bits;
-    const bw = bandwidthGBs(sel.mts, e.bits, sel.type); const bwRef = bandwidthGBs(e.ref.mts, refBits, e.ref.type);
+    const bw = bandwidthGBs(sel.mts, bits, sel.type); const bwRef = bandwidthGBs(e.ref.mts, refBits, e.ref.type);
     const bwRaw = isRef ? 1 : bw / bwRef;
     const capped = bwRaw > MAX_BW_RATIO; const bwRatio = capped ? MAX_BW_RATIO : bwRaw; // 実測の範囲を超える分は評価に入れない
     const lat = LATENCY_NS[sel.type] != null ? LATENCY_NS[sel.type] : null; const latRef = LATENCY_NS[e.ref.type] != null ? LATENCY_NS[e.ref.type] : null;
@@ -152,10 +159,13 @@
     const extrapolated = oc && !(measuredMax != null && sel.mts <= measuredMax); // OC のうち GB7 実測の範囲外(DDR4 のすべて、DDR5 の 8000 超)
     const selection = oc ? { type: sel.type, mts: sel.mts, oc: true } : { type: sel.type, mts: sel.mts };
     if (imc) selection.imc = imc.id;
+    if (ch) selection.ch = ch;
     return {
-      active: true, invalid, isRef, oc, extrapolated, selection, ref: { type: e.ref.type, mts: e.ref.mts }, label: label(selection), refLabel: label(e.ref), bits: e.bits,
+      active: true, invalid, isRef, oc, extrapolated, selection, ref: { type: e.ref.type, mts: e.ref.mts }, label: label(selection), refLabel: label(e.ref), bits,
       // メモコン入れ替えのときだけ足す項目(足さない従来の結果は、キー・値とも変えない)
       ...(imc ? { imc: { id: imc.id, name: imc.name, bits: imc.bits }, refBits, derivedBase: !!e.derived, capped, bwRaw } : {}),
+      // チャネル数を減らしたときだけ足す項目。帯域が基準の 0.6 倍未満は、感度を当てた範囲の外(外挿)
+      ...(ch ? { ch, refBits, bwLow: bwRaw < 0.6 } : {}),
       bwGBs: bw, refBwGBs: bwRef, bwRatio, latNs: lat, refLatNs: latRef, latRatio, latKnown: lat != null && latRef != null,
       stBwFactor, dramScale: latRatio, mtFactor, mtRange,
     };
@@ -182,7 +192,7 @@
   const OC_EXTRAPOLATION = 'この OC 速度は GB7 の実測(DDR5-8000 まで・9950X の MT のみ)の範囲外で、外挿です(確度:低)';
 
   const IMC_WARNING = 'メモリコントローラの入れ替えは仮想の設計です。性能は帯域と遅延の係数だけで見積もり(確度:低)、メモコン・PHY の面積と電力・ダイ上の大きさは未取得で評価に入れていません(実際は入れ替えで面積・電力が変わります)。コアの設計は変えていないので、コア側がメモリの帯域を使い切れるとは限りません';
-  const api = { PAYLOAD, IMC_WARNING, MAX_BW_RATIO, ctrlOf, controllersFor, baseFor, baseRefOf, baseInfoOf, B_MT, B_MT_RANGE, B_ST, LATENCY_NS, OC_LADDER, GB7_MEASURED_MAX, WARNING, OC_WARNING, OC_EXTRAPOLATION, label, bandwidthGBs, optionsOf, fixedOf, gbOrDefault, refOf, check, evaluate, describe, describeParts };
+  const api = { channelChoices, PAYLOAD, IMC_WARNING, MAX_BW_RATIO, ctrlOf, controllersFor, baseFor, baseRefOf, baseInfoOf, B_MT, B_MT_RANGE, B_ST, LATENCY_NS, OC_LADDER, GB7_MEASURED_MAX, WARNING, OC_WARNING, OC_EXTRAPOLATION, label, bandwidthGBs, optionsOf, fixedOf, gbOrDefault, refOf, check, evaluate, describe, describeParts };
   root.SDS = root.SDS || {}; root.SDS.sim = root.SDS.sim || {}; root.SDS.sim.memory = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
