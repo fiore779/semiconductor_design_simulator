@@ -40,9 +40,14 @@
   const ctrls = () => (root.SDS_DATA && root.SDS_DATA.memctrl) || [];
   const ctrlOf = (id) => (typeof id === 'string' ? ctrls().find((c) => c.id === id) || null : null);
   const presetOf = (id) => { const a = root.SDS_DATA && root.SDS_DATA.presets; return Array.isArray(a) ? a.find((p) => p.id === id) || null : null; };
+  const PHONE_VENDORS = ['Qualcomm', 'MediaTek', 'Xiaomi'];
   function derivedBase(memStr, vendor) {
-    if (vendor !== 'Intel' && vendor !== 'AMD') return null;
     const s = String(memStr || '');
+    if (PHONE_VENDORS.includes(vendor)) { // スマホ SoC: 先頭の LPDDR の速度とバス幅が両方書かれているものだけ(バス幅を推測しない)
+      const p = /^(LPDDR\d[XT]?)-(\d{3,5})/.exec(s); const b = /(\d+)\s*bit/.exec(s);
+      return p && b ? { ref: { type: p[1], mts: Number(p[2]) }, bits: Number(b[1]), derived: true, phone: true } : null;
+    }
+    if (vendor !== 'Intel' && vendor !== 'AMD') return null;
     let m = /^FSB\s*(\d+)\s*MT/.exec(s);
     if (m) return { ref: { type: 'FSB', mts: Number(m[1]) }, bits: 64, derived: true };
     m = /^(DDR[2-5])L?-(\d{3,5})/.exec(s);
@@ -56,6 +61,8 @@
     const p = cfgMemory === undefined || vendor === undefined ? presetOf(presetId) : null;
     return derivedBase(cfgMemory !== undefined ? cfgMemory : p && p.cfg && p.cfg.memory, vendor !== undefined ? vendor : p && p.vendor);
   }
+  // そのチップに入れられるメモコン: スマホ SoC は LPDDR だけで 96 bit 以下のもの、PC 向けはスマホ専用(phone)以外
+  const fits = (c, base) => (base.phone ? c.bits <= 96 && c.options.every((o) => /^LPDDR/.test(o.type)) : !c.phone);
   // 選択(imc を含む)に対する実効の表。旧世代はメモコンを入れ替えたときだけ(無ければ null)。不明な imc は { error }
   function effEntry(presetId, sel, cfgMemory, vendor) {
     const base = baseFor(presetId, cfgMemory, vendor);
@@ -63,16 +70,17 @@
     const imc = sel && sel.imc;
     if (imc == null) return base.derived ? null : base;
     const c = ctrlOf(imc);
-    if (!c) return { error: `メモリコントローラ「${imc}」は選択肢にありません` };
+    if (!c || !fits(c, base)) return { error: `メモリコントローラ「${imc}」は選択肢にありません` };
     return { ref: base.ref, bits: c.bits, refBits: base.bits, options: c.options, imc: c, derived: base.derived };
   }
   // メモコンを入れ替えられるチップ(表にあるか、旧世代で基準が分かるか)なら部品の一覧、そうでなければ空
   function controllersFor(presetId, cfgMemory, vendor) {
-    if (!baseFor(presetId, cfgMemory, vendor)) return [];
-    return ctrls().map((c) => ({ id: c.id, name: c.name, bits: c.bits, from: c.from, types: c.options.map((o) => `${o.type}-${o.max}`).join(' / ') }));
+    const base = baseFor(presetId, cfgMemory, vendor);
+    if (!base) return [];
+    return ctrls().filter((c) => fits(c, base)).map((c) => ({ id: c.id, name: c.name, bits: c.bits, from: c.from, types: c.options.map((o) => `${o.type}-${o.max}`).join(' / ') }));
   }
   const baseRefOf = (presetId, cfgMemory, vendor) => { const b = baseFor(presetId, cfgMemory, vendor); return b ? { type: b.ref.type, mts: b.ref.mts } : null; };
-  const baseInfoOf = (presetId, cfgMemory, vendor) => { const b = baseFor(presetId, cfgMemory, vendor); return b ? { ref: { type: b.ref.type, mts: b.ref.mts }, bits: b.bits, derived: !!b.derived } : null; };
+  const baseInfoOf = (presetId, cfgMemory, vendor) => { const b = baseFor(presetId, cfgMemory, vendor); return b ? { ref: { type: b.ref.type, mts: b.ref.mts }, bits: b.bits, derived: !!b.derived, ...(b.phone ? { phone: true } : {}) } : null; };
 
   // 選べる構成。メモリ固定なら null。{ ref, bits, options:[{ type, speeds:[...], ocSpeeds:[...](OC 不可の種別は空), max, s, src }], imc }。imcId = 入れ替えたメモコンの id(省略 = 元のチップのまま)
   function optionsOf(presetId, imcId) {

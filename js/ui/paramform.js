@@ -100,6 +100,7 @@
   // 戻り: { kind:'fixed' }(メモリ固定のチップ) | { kind:'select', selectable(改良モードで編集可), locked, types:[{type, label, srcText}], speeds:[], single(種別が 1 つ), sel, ref, isRef, label, refLabel, bwGBs, refBwGBs, bits, note }
   // ocOn: 画面の「メモリ OC」トグル(既定オフ)。オンか、すでに OC を選んでいるときだけ、OC の速度を速度の選択肢に足す(DDR4 / DDR5 のみ)
   const IMC_NOTE = 'メモリコントローラ(メモコン)を入れ替えると、そのチップの対応する種別・速度が部品のものに変わります(古い CPU でも新しいメモリを使えます)。性能は帯域と遅延の係数だけで見積もり(確度:低)、メモコン・PHY の面積と電力は未取得で評価に入れていません。';
+  const PHONE_NOTE = '実物のスマホ SoC はメモリがパッケージに固定されていて交換できません。ここでの入れ替えは仮想の設計です。';
   function memoryView(design, ocOn) {
     if (!design || !design.cfg || design.presetId == null) return null;
     const M = memApi();
@@ -108,7 +109,7 @@
     if (!opts) {
       // 旧世代(表に無い Intel / AMD): メモコンを入れ替えたときだけメモリ構成を選べる(2026-12-16)
       const bi = M.baseInfoOf(design.presetId); const ctl = M.controllersFor(design.presetId);
-      if (bi && bi.derived && ctl.length) { const md = modeInfo(design); return { kind: 'swapOnly', baseLabel: M.label(bi.ref), baseBits: bi.bits, controllers: ctl, imc: null, selectable: !!(md && md.clockEditable), note: IMC_NOTE }; }
+      if (bi && bi.derived && ctl.length) { const md = modeInfo(design); return { kind: 'swapOnly', baseLabel: M.label(bi.ref), baseBits: bi.bits, controllers: ctl, imc: null, selectable: !!(md && md.clockEditable), note: bi.phone ? `${IMC_NOTE}${PHONE_NOTE}` : IMC_NOTE }; }
       const f = M.fixedOf(design.presetId);
       if (f && f.gbSelectable) {
         // 種別・速度は固定(読み取り専用)、容量だけ公式構成から選ぶ(Apple M。design.memGb。評価には使わない)

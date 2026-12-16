@@ -55,7 +55,8 @@ test('基準構成を明示的に選んでも(cfg.mem = ref)完全一致し、�
 });
 
 test('メモリ固定・混合・D はメモリ係数 1 で、選択肢が出ない', () => {
-  ['amd-strixhalo-395', 'qc-8elite', 'mt-9400', 'nv-thor'].forEach((id) => {
+  // 2026-12-18: バス幅の記述があるスマホ SoC(mt-9400 など)はメモコンの入れ替えができる(ユーザー指示「入れ替えを有効にしてください」)ので、ここからは外した
+  ['amd-strixhalo-395', 'qc-8elite', 'nv-thor'].forEach((id) => {
     assert.strictEqual(M.optionsOf(id), null, id);
     const d = impr(id);
     assert.strictEqual(d.cfg.mem, undefined, id);

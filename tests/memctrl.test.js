@@ -108,3 +108,24 @@ test('比較表(2026-12-18): 元のメモコンと入れ替え候補を同じ設
   assert.ok(s.rows.some((x) => x.name === '元のメモコン' && x.current));
   assert.strictEqual(PF.memoryCompare(impr('apple-m1'), ev, DS), null);
 });
+
+test('スマホ SoC(2026-12-18): LPDDR のメモコンだけ入れ替えられる。バス幅が書かれていないチップは対象外。x86 にはスマホ専用を出さない', () => {
+  const ids = (p) => M.controllersFor(p).map((c) => c.id);
+  assert.ok(ids('qc-865').includes('imc-mt-9500') && ids('qc-865').includes('imc-lpddr6-jedec'));
+  assert.ok(!ids('qc-865').includes('imc-intel-arl') && !ids('qc-865').includes('imc-intel-ptl'));
+  assert.ok(!ids('intel-rpl-14900k').includes('imc-mt-9500'));
+  assert.deepStrictEqual(ids('qc-8elite'), [], 'バス幅の記載がない');
+  const d0 = impr('qc-865');
+  const r = DS.setMemoryController(d0, 'imc-lpddr6-jedec'); assert.ok(r.ok, r.reason);
+  assert.ok(ev(r.design).mt.score > ev(d0).mt.score);
+  assert.ok(!DS.setMemoryController(d0, 'imc-intel-arl').ok);
+  const p = DS.parse(JSON.stringify(r.design)); assert.ok(p.ok, p.reason);
+});
+
+test('スマホ SoC の画面表示: 入れ替えの選択肢と「実物は固定」の注記が出る。無指定なら評価は変わらない', () => {
+  const PF = require('../js/ui/paramform.js');
+  const v = PF.memoryView(impr('mt-9400'));
+  assert.strictEqual(v.kind, 'swapOnly');
+  assert.ok(/実物のスマホ SoC はメモリがパッケージに固定/.test(v.note) && v.controllers.length >= 3);
+  assert.strictEqual(ev(impr('mt-9400')).memory, null);
+});

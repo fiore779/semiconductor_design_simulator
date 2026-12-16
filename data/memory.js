@@ -137,6 +137,13 @@
     { id: 'imc-xring-o3', name: 'Xiaomi XRING O3(LPDDR6-10667・96 bit)', from: null, bits: 96, options: [{ type: 'LPDDR6', speeds: speedsOf('LPDDR6', 10667), max: 10667, s: 'sec', src: XR_SRC }] },
     { id: 'imc-lpddr6-jedec', name: 'LPDDR6 規格の上限(JEDEC。仮想のメモコン・96 bit)', from: null, bits: 96, options: [{ type: 'LPDDR6', speeds: speedsOf('LPDDR6', 14400), max: 14400, s: 'pub', src: JEDEC_SRC }] },
   );
+  // スマホ用(64 bit)のメモコン。MediaTek の公式製品ページの値([公表]。プリセットの memory と同じ)。phone: true は x86 のチップの候補に出さない
+  const MTK = (model) => 'MediaTek 公式製品ページ https://www.mediatek.com/products/smartphones/mediatek-dimensity-' + model;
+  const phoneCtrl = (id, name, type, max, model) => ({ id: 'imc-' + id, name, from: null, bits: 64, phone: true, options: [{ type, speeds: speedsOf(type, max), max, s: 'pub', src: MTK(model) }] });
+  memctrl.push(
+    phoneCtrl('mt-8200', 'MediaTek Dimensity 8200(LPDDR5-6400・64 bit)', 'LPDDR5', 6400, '8200'),
+    phoneCtrl('mt-9500', 'MediaTek Dimensity 9500(LPDDR5X-10667・64 bit)', 'LPDDR5X', 10667, '9500'),
+  );
 
   root.SDS_DATA = root.SDS_DATA || {};
   root.SDS_DATA.memory = table;

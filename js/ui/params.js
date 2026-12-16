@@ -60,7 +60,7 @@
     if (v.kind === 'fixed') { box.appendChild(h('p', { class: 'note', text: v.text })); el.appendChild(box); return; }
     const ctlSel = () => select('pf-mem-ctrl', 'メモリコントローラ', [{ value: '', text: '元のまま(チップ内蔵)' }].concat(v.controllers.map((c) => ({ value: c.id, text: `${c.name} — ${c.types}・${c.bits} bit` }))), v.imc || '', false, (val) => cb.onMemoryCtrl(val || null));
     if (v.kind === 'swapOnly') {
-      box.appendChild(h('p', { text: `メモリ: ${v.baseLabel}(旧世代。メモコンを入れ替えると新しいメモリを選べます)` }));
+      box.appendChild(h('p', { text: `メモリ: ${v.baseLabel}(メモコンを入れ替えると別のメモリを選べます)` }));
       if (v.selectable) box.appendChild(ctlSel()); else box.appendChild(h('p', { class: 'small', text: '読み取り専用です。ロックを解除して改良モードにすると、メモコンを入れ替えられます。' }));
       box.appendChild(compareBox(design, cb));
       box.appendChild(more('補足', { key: 'params:mem' }, [h('p', { class: 'small', text: v.note })]));
