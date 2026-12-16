@@ -23,6 +23,8 @@
     LPDDR4X: [3733, 4266],
     LPDDR5: [5500, 6400],
     LPDDR5X: [6400, 7500, 8000, 8533, 9600],
+    // LPDDR6(JEDEC JESD209-6。2025-07 公開)。規格の速度は 10667〜14400 MT/s([公表]。JEDEC のプレスリリース。間の速度は未確認なので載せない)
+    LPDDR6: [10667, 14400],
   };
 
   const ARK = 'Intel ARK';
@@ -127,7 +129,14 @@
     ['intel-mtl', 'Intel Meteor Lake(LPDDR5X / DDR5)', 'intel-mtl-185h'], ['intel-arl', 'Intel Arrow Lake(DDR5-6400)', 'intel-arl-285k'],
     ['intel-ptl', 'Intel Panther Lake(LPDDR5X-9600)', 'intel-ptl-x9-388h'],
   ];
+  // LPDDR6 の部品(2026-12-16)。バス幅はピン数(24 bit × 4 = 96 bit)。実効の帯域は LPDDR6 のペイロード比 8/9 を掛ける(js/sim/memory.js。XRING O3 の公表帯域 113.8GB/s = 10667 × 96 / 8 × 8/9 から逆算)
+  const XR_SRC = 'Notebookcheck(96-bit メモリコントローラ・LPDDR6-10667)・Xiaomi Planet(113.8GB/s)。Xiaomi 公式の原ページ URL は未確認 [二次]';
+  const JEDEC_SRC = 'JEDEC JESD209-6(2025-07 公開)。データレート 10667〜14400 MT/s([公表]。JEDEC のプレスリリース)。チャネル幅は XRING O3 と同じ 96 bit を仮定';
   const memctrl = CTRL_FROM.map((c) => ({ id: 'imc-' + c[0], name: c[1], from: c[2], bits: table[c[2]].bits, options: table[c[2]].options }));
+  memctrl.push(
+    { id: 'imc-xring-o3', name: 'Xiaomi XRING O3(LPDDR6-10667・96 bit)', from: null, bits: 96, options: [{ type: 'LPDDR6', speeds: speedsOf('LPDDR6', 10667), max: 10667, s: 'sec', src: XR_SRC }] },
+    { id: 'imc-lpddr6-jedec', name: 'LPDDR6 規格の上限(JEDEC。仮想のメモコン・96 bit)', from: null, bits: 96, options: [{ type: 'LPDDR6', speeds: speedsOf('LPDDR6', 14400), max: 14400, s: 'pub', src: JEDEC_SRC }] },
+  );
 
   root.SDS_DATA = root.SDS_DATA || {};
   root.SDS_DATA.memory = table;

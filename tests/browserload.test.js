@@ -58,7 +58,7 @@ test('index.html の script は、ブラウザと同じ条件で順に読み込�
   assert.ok(R('viewhost') < order('js/main.js'));
   // 2026-11-16: コンデンサ配置のデータ(3D のコンデンサの位置)が、pkgview3d より前に読み込まれ、全プリセットを覆う
   assert.ok(order('data/caplayouts.js') >= 0 && order('data/caplayouts.js') < R('pkgview3d'));
-  assert.ok(ctx.SDS_DATA.caplayouts && ctx.SDS_DATA.caplayouts.kinds.length >= 15 && Object.keys(ctx.SDS_DATA.caplayouts.presets).length === 166);
+  assert.ok(ctx.SDS_DATA.caplayouts && ctx.SDS_DATA.caplayouts.kinds.length >= 15 && Object.keys(ctx.SDS_DATA.caplayouts.presets).length === 167);
 });
 
 test('main.js が使う SDS のモジュール(ui / sim / model / render / history)は、すべて読み込み後に登録されている', () => {
@@ -390,9 +390,9 @@ test('プリセット一覧: 166 行・74 見出し(2026-11-19 に AMD の旧世
     ui.dialogs.openPresets(c, { onReproduce(p) { got.push(p.id); }, onImprove() {} });
     const rows = () => findAll(body, (n) => n.tag === 'button' && n.attrs.role === 'option');
     const heads = () => findAll(body, (n) => n.tag === 'button' && n.className === 'group-head');
-    assert.strictEqual(c.presets.length, 166);
-    assert.strictEqual(rows().length, 166);
-    assert.strictEqual(heads().length, 74); // 2026-11-18(その 2): Core 2 世代で見出しが 2 増えた(Wolfdale・Yorkfield)。2026-11-18: 第1・3・5世代で見出しが 4 増えた(Nehalem・Westmere・Ivy Bridge・Broadwell)
+    assert.strictEqual(c.presets.length, 167);
+    assert.strictEqual(rows().length, 167);
+    assert.strictEqual(heads().length, 75); // 2026-11-18(その 2): Core 2 世代で見出しが 2 増えた(Wolfdale・Yorkfield)。2026-11-18: 第1・3・5世代で見出しが 4 増えた(Nehalem・Westmere・Ivy Bridge・Broadwell)
     // // 2026-11-17: 古い Core i の 7 世代(Sandy Bridge・Haswell・Skylake・Kaby Lake・Coffee Lake・Coffee Lake Refresh・Comet Lake)で見出しが 7 増えた
     assert.ok(heads().every((n) => n.attrs['aria-expanded'] === 'false'));
     const key = heads()[0].dataset.key;
@@ -406,8 +406,8 @@ test('プリセット一覧: 166 行・74 見出し(2026-11-19 に AMD の旧世
     r1.listeners.click();
     assert.ok(focused && focused.dataset.id === id);
     rows().forEach((r) => r.listeners.dblclick());
-    assert.strictEqual(got.length, 166);
-    assert.strictEqual(new Set(got).size, 166);
+    assert.strictEqual(got.length, 167);
+    assert.strictEqual(new Set(got).size, 167);
     assert.strictEqual([...got].sort().join(','), Array.from(c.presets, (p) => p.id).sort().join(','));
   } finally { delete FakeNode.prototype.focus; ui.dialogs.close(); }
 });

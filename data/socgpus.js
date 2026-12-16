@@ -47,6 +47,7 @@
     s('mt-g715mc11', 'Immortalis-G715 MC11(Dimensity 9200)', 'MediaTek', 'Mali', 8117),
     s('mt-g720mc12', 'Immortalis-G720 MC12(Dimensity 9300)', 'MediaTek', 'Mali', 10014),
     s('mt-g925mc12', 'Immortalis-G925 MC12(Dimensity 9400)', 'MediaTek', 'Mali', 12022),
+    s('xiaomi-g2ultranx-mc16', 'Mali-G2-Ultra NX MC16(XRING O3)', 'Xiaomi', 'Mali', 18525, 'Geekbench 7 の OpenCL(Geekbench Browser 検索「XRing O3」の直近 200 件のうち OpenCL 133 件の中央値。2026-12-16 取得。Vulkan は 17,821・67 件)。コア数 16 は Notebookcheck・Xiaomi Planet・Beebom([二次])。クロック・シェーダー数は未取得'),
     s('mt-g1ultramc12', 'Mali-G1-Ultra MC12(Dimensity 9500)', 'MediaTek', 'Mali', 14005),
     s('mt-g610mc6', 'Mali-G610 MC6(Dimensity 8200)', 'MediaTek', 'Mali', 3881),
     s('intel-arc-b390', 'Intel Arc B390(Panther Lake。Core Ultra X9 388H)', 'Intel', 'Xe3', 54081, '388H の結果 n=85 の中央値(四分位 52,769〜55,556。機種別ページの再集計。2026-11-26。Windows のみ)。Xe3 12 コア(GB7 の Compute Units 96)・最大 2500MHz は GB7 のデバイス情報。メモリ帯域 153.6 GB/s(LPDDR5X-9600 128bit)は典型構成の [推定]', Object.assign(spec(1536, 2500, 153.6, 'LPDDR5X-9600 128bit(典型。[推定])'), { bwS: 'est' })),
@@ -61,7 +62,7 @@
     'qc-8gen1': { igpuId: 'qc-adreno730' }, 'qc-8plus-gen1': { igpuId: 'qc-adreno730' }, 'qc-7plus-gen3': { igpuId: 'qc-adreno732' }, 'qc-8s-gen3': { igpuId: 'qc-adreno735' },
     'qc-8gen2': { igpuId: 'qc-adreno740' }, 'qc-8gen3': { igpuId: 'qc-adreno750' }, 'qc-8s-gen4': { igpuId: 'qc-adreno825' }, 'qc-8elite': { igpuId: 'qc-adreno830' },
     'qc-8elite-gen5': { igpuId: 'qc-adreno840' }, 'qc-8cx-gen3': { igpuId: 'qc-adreno8cx3' },
-    'mt-9000': { igpuId: 'mt-g710mc10' }, 'mt-9200': { igpuId: 'mt-g715mc11' }, 'mt-9300': { igpuId: 'mt-g720mc12' }, 'mt-9400': { igpuId: 'mt-g925mc12' }, 'mt-9500': { igpuId: 'mt-g1ultramc12' }, 'mt-8200': { igpuId: 'mt-g610mc6' },
+    'mt-9000': { igpuId: 'mt-g710mc10' }, 'mt-9200': { igpuId: 'mt-g715mc11' }, 'mt-9300': { igpuId: 'mt-g720mc12' }, 'mt-9400': { igpuId: 'mt-g925mc12' }, 'mt-9500': { igpuId: 'mt-g1ultramc12' }, 'xiaomi-xring-o3': { igpuId: 'xiaomi-g2ultranx-mc16' }, 'mt-8200': { igpuId: 'mt-g610mc6' },
     'intel-ptl-x9-388h': { igpuId: 'intel-arc-b390' },
   };
   if (typeof window !== 'undefined') {

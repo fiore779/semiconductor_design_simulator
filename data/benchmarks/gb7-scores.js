@@ -1183,6 +1183,14 @@ window.SDS_DATA.gb7Scores = [
  },
  {
   "group": "追加取得分(未取得だったチップ。2026-10-25 に再調査)",
+  "name": "Xiaomi XRING O3",
+  "single": 2833,
+  "multi": 10517,
+  "kind": "実測",
+  "n": 157
+ },
+ {
+  "group": "追加取得分(未取得だったチップ。2026-10-25 に再調査)",
   "name": "Dimensity 8200(MT6896)",
   "single": 1038,
   "multi": 3617,

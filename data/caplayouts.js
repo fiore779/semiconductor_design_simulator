@@ -218,7 +218,7 @@ window.SDS_DATA = window.SDS_DATA || {};
   put('apple-m-unconfirmed', 'apple-m1pro apple-m1max apple-m1ultra apple-m2 apple-m2pro apple-m2max apple-m2ultra apple-m3 apple-m3pro apple-m3max apple-m4 apple-m4pro apple-m5 apple-m5max');
   put('phone-pop', 'apple-a12 apple-a13 apple-a14 apple-a15 apple-a16 apple-a17pro apple-a18 apple-a18pro apple-a19pro apple-a20pro ' +
     'qc-855 qc-865 qc-888 qc-8gen1 qc-8plus-gen1 qc-8gen2 qc-8gen3 qc-8elite qc-8elite-gen5 qc-8s-gen3 qc-8s-gen4 qc-7plus-gen3 qc-780g qc-7gen3 qc-7gen4 qc-7gen1 qc-720g qc-8elite-x-gen6 qc-6gen1 qc-4gen2 ' +
-    'mt-9000 mt-9200 mt-9300 mt-9400 mt-9500 mt-9600pro mt-8200');
+    'mt-9000 mt-9200 mt-9300 mt-9400 mt-9500 mt-9600pro mt-8200 xiaomi-xring-o3');
   put('qc-pc-bga', 'qc-8cx-gen3');
   put('nv-orin', 'nv-orin-agx');
   put('nv-tegra-unconfirmed', 'nv-thor nv-t239');

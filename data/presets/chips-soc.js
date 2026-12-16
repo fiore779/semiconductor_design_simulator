@@ -221,6 +221,17 @@ window.SDS_DATA.presets = window.SDS_DATA.presets || [];
   d('mt-8200', '8200', 2022, 'Dimensity 8200(MT6896)', 84.9, 'tsmc-n4', [c('P', 'Cortex-A78', 1, 3.1), c('M', 'Cortex-A78', 3, 3.0), c('E', 'Cortex-A55', 4, 2.0)],
     { memory: 'LPDDR5-6400, 64bit, 51.2GB/s', notes: MO(MB + '8200', 'メモリ LPDDR5-6400・64bit・51.2GB/s、プロセス TSMC 4nm、L3 4MB は [公表]。') + '旧記録: メモリは 2026-11-05 に MediaTek 公式ページの原ページで確認([公表]。当時は個別 URL を記録せず未記録だったが、2026-11-07 に上の URL を確認)。キャッシュ(同日追加、同公式ページ、[公表]): L3 4MB(SLC は未取得)。L3 と SLC の合計が不明なため、cfg.l3MB は未定義のまま(SLC 全体を L3 相当として使う方針〔GPU 未実装のため。設計書 §5.3.0〕だが、合計が分からないので入れない。2026-11-07 ユーザー指示)。docs/research/missing-data-2026-11-05.md' });
 
+  // ---- Xiaomi XRING(2026-12-16。ユーザー指示「Xiaomi XRING O3 の情報も取得して」)----
+  // 出所は Notebookcheck・Xiaomi Planet・Beebom(いずれも [二次]。Xiaomi 公式の原ページ URL は確認できず、nanoreview は 403 で取得不可、Wikipedia に XRING の記事なし)。
+  //   記事間の食い違い: Premium は 3.6(NB)/ 3.68GHz(XP・Beebom)・Pro は 3.2(NB の表)/ 3.15GHz(他)・Ultra は 4.35(他)/ 4.4GHz(NB の表。丸め)→ 3.68 と 3.15 と 4.35 を採用(3 記事のうち 2 記事以上が一致する値)。
+  add({
+    id: 'xiaomi-xring-o3', addedIn: 'xring', name: 'XRING O3', vendor: 'Xiaomi', family: 'XRING', isa: 'arm', kind: 'mobile', year: 2026, gb7: 'Xiaomi XRING O3',
+    dies: [die('XRING O3', 133, 'sec', 'tsmc-n3p', 'ダイ面積 133mm²・トランジスタ 240 億は Notebookcheck と Xiaomi Planet が一致([二次])。プロセスは TSMC N3P(Xiaomi Planet・Beebom。Notebookcheck は「第 2 世代 3nm」のみ)')],
+    cfg: { cores: [c('P', 'C1-Ultra', 2, 4.35), c('M', 'C1-Premium', 4, 3.68), c('E', 'C1-Pro', 4, 3.15)], memory: 'LPDDR6-10667, 96bit, 113.8GB/s' },
+    power: { base: null, peak: null, range: null },
+    notes: '【2026-12-16 取得、[二次]】発表 2026-08-22(Notebookcheck の表。Xiaomi Planet の記事日は 24 日)。10 コア(小コアなし)。L2 12MiB・L3 16MiB(Notebookcheck)、キャッシュ合計 44MB(L2+L3+SLC。Xiaomi Planet)。メモリ: 世界初の LPDDR6 対応(Notebookcheck「96-bit メモリコントローラ・LPDDR6-10667」、Xiaomi Planet「113.8GB/s」、Beebom は LPDDR5X も対応と記載・速度は不明)。GPU: Arm Mali-G2-Ultra NX 16 コア(Beebom は最大 1.6GHz。ほかは記載なし)。NPU 4 コア 200 TOPS(INT8。Xiaomi Planet は A8W4)。搭載: Xiaomi 18 Fold・Pad 9 Pro Max。Geekbench 7 は設計書 §2.4(実測 ST 2833 / MT 10517)。電力は未取得。C1 系コアの微細構造(uarch)は数値が未取得(Dimensity 9500 と同じ扱い)。',
+  });
+
   // ---- NVIDIA ----
   add({
     id: 'nv-orin-agx', name: 'Orin (Jetson AGX Orin)', vendor: 'NVIDIA', family: 'Jetson', isa: 'arm', kind: 'embedded', year: 2022,
@@ -289,6 +300,7 @@ window.SDS_DATA.presets = window.SDS_DATA.presets || [];
     'qc-8gen3': [12, '二次', 'L3 12MB(SLC は未取得で含まない)', 'Android Authority・ComputerBase。Notebookcheck は 8MB と食い違う'],
     'qc-8elite': [8, '二次', 'L3 なし・SLC 8MB'], 'qc-8elite-gen5': [8, '二次', 'L3 なし・SLC 8MB'], 'qc-8elite-x-gen6': [8, '二次', 'L3 なし・SLC 8MB'], 'qc-8cx-gen3': [14, '二次', 'L3 8MB + SLC 6MB'],
     'mt-9000': [14, '公表', 'L3 8MB + SLC 6MB'], 'mt-9200': [14, '二次', 'L3 8MB + SLC 6MB', 'Notebookcheck。公式に記載なし'], 'mt-9300': [18, '公表', 'L3 と SLC の合計 18MB', '内訳 L3 8MB + SLC 10MB は Notebookcheck がプレスリリースを引用したもの〔二次〕'],
+    'xiaomi-xring-o3': [32, '推定', 'L3 16MB(Notebookcheck)+ SLC 16MB', 'SLC は Xiaomi Planet の「L2+L3+SLC = 44MB」から L2 12MB・L3 16MB を引いた逆算([推定])'],
     'mt-9400': [22, '公表', 'L3 12MB + SLC 10MB'], 'mt-9500': [26, '公表', 'L3 16MB + SLC 10MB'], 'mt-9600pro': [26, '公表', 'L3 16MB + SLC 10MB'],
   };
   P.forEach((p) => {

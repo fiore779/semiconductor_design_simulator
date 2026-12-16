@@ -7,7 +7,7 @@
   const TOL = 0.10;
   const isI = (g) => g.kind === 'igpu';
   // ブランド(表示のグループ分け)。SoC 行は brand を持つ。それ以外は世代から決める
-  const BRANDS = ['NVIDIA', 'AMD', 'Intel', 'Apple', 'Qualcomm', 'MediaTek'];
+  const BRANDS = ['NVIDIA', 'AMD', 'Intel', 'Apple', 'Qualcomm', 'MediaTek', 'Xiaomi'];
   const UARCH_BRAND = { Ampere: 'NVIDIA', Ada: 'NVIDIA', Blackwell: 'NVIDIA', 'RDNA 2': 'AMD', 'RDNA 3': 'AMD', 'RDNA 4': 'AMD', Alchemist: 'Intel', Battlemage: 'Intel', Xe3: 'Intel' };
   const brandOf = (g) => g.brand || UARCH_BRAND[g.uarch] || 'その他';
   const kindLabel = (g) => (g.soc ? 'SoC 内蔵' : isI(g) ? 'iGPU' : 'dGPU');

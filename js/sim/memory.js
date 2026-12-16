@@ -25,7 +25,9 @@
   const entry = (presetId) => (typeof presetId === 'string' && Object.prototype.hasOwnProperty.call(tableOf(), presetId) ? tableOf()[presetId] : null);
 
   const label = (sel) => { if (!sel) return '—'; const c = sel.imc ? ctrlOf(sel.imc) : null; if (sel.type === 'FSB') return `FSB ${sel.mts} MT/s(メモリはチップセット側)`; return `${sel.type}-${sel.mts}${sel.oc ? ' OC' : ''}${c ? `(メモコン: ${c.name})` : ''}`; };
-  const bandwidthGBs = (mts, bits) => (mts * bits) / 8 / 1000;
+  // 実効の帯域。LPDDR6 は 24 bit × バースト 24 のうちペイロードが 512/576 = 8/9(XRING O3 の公表 113.8GB/s = 10667 × 96 / 8 × 8/9 [二次] で確認)。ほかの種別は 1
+  const PAYLOAD = { LPDDR6: 8 / 9 };
+  const bandwidthGBs = (mts, bits, type) => ((mts * bits) / 8 / 1000) * (PAYLOAD[type] || 1);
   const isSel = (s) => !!s && typeof s === 'object' && !Array.isArray(s) && typeof s.type === 'string' && Number.isFinite(s.mts);
   const ocSpeeds = (o) => (OC_LADDER[o.type] || []).filter((v) => v > o.max);
 
@@ -138,7 +140,7 @@
     const imc = e.imc || null;
     const isRef = !oc && !imc && sel.type === e.ref.type && sel.mts === e.ref.mts;
     const refBits = e.refBits || e.bits;
-    const bw = bandwidthGBs(sel.mts, e.bits); const bwRef = bandwidthGBs(e.ref.mts, refBits);
+    const bw = bandwidthGBs(sel.mts, e.bits, sel.type); const bwRef = bandwidthGBs(e.ref.mts, refBits, e.ref.type);
     const bwRaw = isRef ? 1 : bw / bwRef;
     const capped = bwRaw > MAX_BW_RATIO; const bwRatio = capped ? MAX_BW_RATIO : bwRaw; // 実測の範囲を超える分は評価に入れない
     const lat = LATENCY_NS[sel.type] != null ? LATENCY_NS[sel.type] : null; const latRef = LATENCY_NS[e.ref.type] != null ? LATENCY_NS[e.ref.type] : null;
@@ -180,7 +182,7 @@
   const OC_EXTRAPOLATION = 'この OC 速度は GB7 の実測(DDR5-8000 まで・9950X の MT のみ)の範囲外で、外挿です(確度:低)';
 
   const IMC_WARNING = 'メモリコントローラの入れ替えは仮想の設計です。性能は帯域と遅延の係数だけで見積もり(確度:低)、メモコン・PHY の面積と電力・ダイ上の大きさは未取得で評価に入れていません(実際は入れ替えで面積・電力が変わります)。コアの設計は変えていないので、コア側がメモリの帯域を使い切れるとは限りません';
-  const api = { IMC_WARNING, MAX_BW_RATIO, ctrlOf, controllersFor, baseFor, baseRefOf, baseInfoOf, B_MT, B_MT_RANGE, B_ST, LATENCY_NS, OC_LADDER, GB7_MEASURED_MAX, WARNING, OC_WARNING, OC_EXTRAPOLATION, label, bandwidthGBs, optionsOf, fixedOf, gbOrDefault, refOf, check, evaluate, describe, describeParts };
+  const api = { PAYLOAD, IMC_WARNING, MAX_BW_RATIO, ctrlOf, controllersFor, baseFor, baseRefOf, baseInfoOf, B_MT, B_MT_RANGE, B_ST, LATENCY_NS, OC_LADDER, GB7_MEASURED_MAX, WARNING, OC_WARNING, OC_EXTRAPOLATION, label, bandwidthGBs, optionsOf, fixedOf, gbOrDefault, refOf, check, evaluate, describe, describeParts };
   root.SDS = root.SDS || {}; root.SDS.sim = root.SDS.sim || {}; root.SDS.sim.memory = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -72,6 +72,7 @@
   function memoryTypes(s) {
     const set = new Set();
     if (typeof s !== 'string') return set;
+    if (/LPDDR6/i.test(s)) set.add('LPDDR6');
     if (/LPDDR5X/i.test(s)) set.add('LPDDR5X');
     if (/LPDDR5(?!X)/i.test(s)) set.add('LPDDR5');
     if (/LPDDR4/i.test(s)) set.add('LPDDR4');

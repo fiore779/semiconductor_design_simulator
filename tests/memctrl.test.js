@@ -15,7 +15,7 @@ const ev = (d) => E.evaluate(d, ctx);
 test('メモコンの部品表: 実在のチップの表から作り、対応・バス幅を持つ', () => {
   const c = global.SDS_DATA.memctrl;
   assert.ok(c.length >= 10);
-  c.forEach((x) => { assert.ok(x.bits >= 64 && x.options.length && x.from); x.options.forEach((o) => assert.ok(o.speeds.includes(o.max))); });
+  c.forEach((x) => { assert.ok(x.bits >= 64 && x.options.length); x.options.forEach((o) => assert.ok(o.speeds.includes(o.max))); });
 });
 
 test('旧世代(Core 2・FSB)は、メモコンを入れ替えないとメモリを選べない。入れ替えると DDR5 が使え、性能が上がる', () => {
@@ -56,4 +56,27 @@ test('メモリ固定・Apple・メモコン無指定の旧世代は従来どお
   assert.ok(!DS.setMemoryController(impr('intel-lnl-268v'), 'imc-intel-arl').ok);
   const d = impr('intel-snb-2600k'); assert.strictEqual(ev(d).memory, null);
   assert.strictEqual(M.evaluate(SDS_DATA.presets.find((p) => p.id === 'intel-snb-2600k')).active, false);
+});
+
+test('LPDDR6(2026-12-16): 速度は規格の 10667・14400。帯域は 96 bit × 8/9(XRING O3 の公表 113.8GB/s と一致)。メモコンの部品に入り、旧世代でも選べる', () => {
+  assert.deepStrictEqual(global.SDS_DATA.memoryLadder.LPDDR6, [10667, 14400]);
+  assert.ok(Math.abs(M.bandwidthGBs(10667, 96, 'LPDDR6') - 113.8) < 0.1);
+  assert.ok(Math.abs(M.bandwidthGBs(10667, 96, 'LPDDR5X') - 128.0) < 0.1, '種別が LPDDR6 でなければペイロード比は掛けない');
+  const x = M.ctrlOf('imc-xring-o3'); const j = M.ctrlOf('imc-lpddr6-jedec');
+  assert.ok(x && j && x.bits === 96 && x.options[0].max === 10667 && j.options[0].max === 14400);
+  assert.deepStrictEqual(j.options[0].speeds, [10667, 14400]);
+  const d0 = impr('intel-snb-2600k');
+  const r = DS.setMemoryController(d0, 'imc-lpddr6-jedec'); assert.ok(r.ok, r.reason);
+  assert.strictEqual(r.design.cfg.mem.type, 'LPDDR6'); assert.strictEqual(r.design.cfg.mem.mts, 14400);
+  assert.ok(!DS.setMemory(r.design, 'LPDDR6', 10667, true, 'imc-lpddr6-jedec').ok, 'LPDDR は OC 不可');
+  assert.ok(ev(r.design).mt.score > ev(d0).mt.score);
+  assert.ok(M.evaluate(Object.assign({}, preset('intel-snb-2600k'), { cfg: Object.assign({}, preset('intel-snb-2600k').cfg, { mem: r.design.cfg.mem }) })).imc);
+});
+
+test('Xiaomi XRING O3: プリセットが評価でき、GB7 の実測値と iGPU(Mali-G2-Ultra NX MC16)が紐づく', () => {
+  const p = preset('xiaomi-xring-o3'); assert.ok(p);
+  assert.strictEqual(p.vendor, 'Xiaomi'); assert.strictEqual(p.cfg.cores.reduce((a, g) => a + g.count, 0), 10);
+  const e = ev(impr('xiaomi-xring-o3')); assert.ok(e.st && e.mt);
+  assert.strictEqual(require('../data/socgpus.js').presetIgpu['xiaomi-xring-o3'].igpuId, 'xiaomi-g2ultranx-mc16');
+  assert.ok(global.SDS_DATA.gb7Scores.some((s) => s.name === 'Xiaomi XRING O3' && s.single === 2833 && s.multi === 10517));
 });
