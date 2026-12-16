@@ -23,8 +23,8 @@
     // メモリ構成(種別 + 速度)。値は表示用の文字列(例: DDR5-5600)
     // baseCfg に mem が無い(古い設計)ときは、そのチップの基準構成を元とみなす
     const MEM = memApi();
-    const mn = design.cfg.mem; const mb = design.baseCfg.mem || (MEM && design.presetId ? MEM.refOf(design.presetId) : null);
-    if (mb && mn && (mb.type !== mn.type || mb.mts !== mn.mts || (mb.oc === true) !== (mn.oc === true))) out.push({ id: 'memory', label: 'メモリ構成', before: MEM.label(mb), after: MEM.label(mn), unit: '' });
+    const mn = design.cfg.mem; const mb = design.baseCfg.mem || (MEM && design.presetId ? (MEM.baseRefOf ? MEM.baseRefOf(design.presetId) : MEM.refOf(design.presetId)) : null);
+    if (mb && mn && (mb.type !== mn.type || mb.mts !== mn.mts || (mb.oc === true) !== (mn.oc === true) || (mb.imc || null) !== (mn.imc || null))) out.push({ id: 'memory', label: 'メモリ構成', before: MEM.label(mb), after: MEM.label(mn), unit: '' });
     return out;
   }
 

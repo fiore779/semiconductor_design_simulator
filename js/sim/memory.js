@@ -24,15 +24,58 @@
   const tableOf = () => (root.SDS_DATA && root.SDS_DATA.memory) || {};
   const entry = (presetId) => (typeof presetId === 'string' && Object.prototype.hasOwnProperty.call(tableOf(), presetId) ? tableOf()[presetId] : null);
 
-  const label = (sel) => (sel ? `${sel.type}-${sel.mts}${sel.oc ? ' OC' : ''}` : '—');
+  const label = (sel) => { if (!sel) return '—'; const c = sel.imc ? ctrlOf(sel.imc) : null; if (sel.type === 'FSB') return `FSB ${sel.mts} MT/s(メモリはチップセット側)`; return `${sel.type}-${sel.mts}${sel.oc ? ' OC' : ''}${c ? `(メモコン: ${c.name})` : ''}`; };
   const bandwidthGBs = (mts, bits) => (mts * bits) / 8 / 1000;
   const isSel = (s) => !!s && typeof s === 'object' && !Array.isArray(s) && typeof s.type === 'string' && Number.isFinite(s.mts);
   const ocSpeeds = (o) => (OC_LADDER[o.type] || []).filter((v) => v > o.max);
 
-  // 選べる構成。メモリ固定なら null。{ ref, bits, options:[{ type, speeds:[...], ocSpeeds:[...](OC 不可の種別は空), max, s, src }] }
-  function optionsOf(presetId) {
+  // ---- メモリコントローラ(メモコン)の入れ替え(2026-12-16)----
+  // メモコン = SDS_DATA.memctrl の部品(実在のチップの対応種別・速度の上限・バス幅)。入れ替えると、そのチップの選択肢が部品のものに変わる。選択は mem.imc(部品の id)に持つ。
+  // 旧世代(表に無い Intel / AMD。cfg.memory の先頭が DDR2〜DDR5 か FSB)は、メモコンを入れ替えたときだけメモリの構成を選べる(基準 = 元の cfg.memory)。FSB 世代は元のメモリがチップセット側なので、
+  //   基準の帯域は FSB(64 bit × MT/s)。バス幅は、単一チャネルと書かれていなければ 2 チャネル(128 bit)と仮定する [推定](旧世代の ARK のチャネル数は未取得)。
+  // 帯域の比は MAX_BW_RATIO(2 倍。GB7 の実測の最大 4800→8000 = 1.67 倍の少し上)で頭打ちにする: 実測の範囲を超える外挿をしないため(超えた分は評価に入れない)。
+  const MAX_BW_RATIO = 2.0;
+  const ctrls = () => (root.SDS_DATA && root.SDS_DATA.memctrl) || [];
+  const ctrlOf = (id) => (typeof id === 'string' ? ctrls().find((c) => c.id === id) || null : null);
+  const presetOf = (id) => { const a = root.SDS_DATA && root.SDS_DATA.presets; return Array.isArray(a) ? a.find((p) => p.id === id) || null : null; };
+  function derivedBase(memStr, vendor) {
+    if (vendor !== 'Intel' && vendor !== 'AMD') return null;
+    const s = String(memStr || '');
+    let m = /^FSB\s*(\d+)\s*MT/.exec(s);
+    if (m) return { ref: { type: 'FSB', mts: Number(m[1]) }, bits: 64, derived: true };
+    m = /^(DDR[2-5])L?-(\d{3,5})/.exec(s);
+    if (m) return { ref: { type: m[1], mts: Number(m[2]) }, bits: /単一チャネル/.test(s) ? 64 : 128, derived: true };
+    return null;
+  }
+  // 基準の構成(表にあればそれ、無ければ旧世代の cfg.memory から)。メモリ固定・Intel / AMD 以外は null
+  function baseFor(presetId, cfgMemory, vendor) {
     const e = entry(presetId);
-    return e ? { ref: Object.assign({}, e.ref), bits: e.bits, options: e.options.map((x) => Object.assign({}, x, { speeds: x.speeds.slice(), ocSpeeds: ocSpeeds(x) })) } : null;
+    if (e) return { ref: e.ref, bits: e.bits, options: e.options, derived: false };
+    const p = cfgMemory === undefined || vendor === undefined ? presetOf(presetId) : null;
+    return derivedBase(cfgMemory !== undefined ? cfgMemory : p && p.cfg && p.cfg.memory, vendor !== undefined ? vendor : p && p.vendor);
+  }
+  // 選択(imc を含む)に対する実効の表。旧世代はメモコンを入れ替えたときだけ(無ければ null)。不明な imc は { error }
+  function effEntry(presetId, sel, cfgMemory, vendor) {
+    const base = baseFor(presetId, cfgMemory, vendor);
+    if (!base) return null;
+    const imc = sel && sel.imc;
+    if (imc == null) return base.derived ? null : base;
+    const c = ctrlOf(imc);
+    if (!c) return { error: `メモリコントローラ「${imc}」は選択肢にありません` };
+    return { ref: base.ref, bits: c.bits, refBits: base.bits, options: c.options, imc: c, derived: base.derived };
+  }
+  // メモコンを入れ替えられるチップ(表にあるか、旧世代で基準が分かるか)なら部品の一覧、そうでなければ空
+  function controllersFor(presetId, cfgMemory, vendor) {
+    if (!baseFor(presetId, cfgMemory, vendor)) return [];
+    return ctrls().map((c) => ({ id: c.id, name: c.name, bits: c.bits, from: c.from, types: c.options.map((o) => `${o.type}-${o.max}`).join(' / ') }));
+  }
+  const baseRefOf = (presetId, cfgMemory, vendor) => { const b = baseFor(presetId, cfgMemory, vendor); return b ? { type: b.ref.type, mts: b.ref.mts } : null; };
+  const baseInfoOf = (presetId, cfgMemory, vendor) => { const b = baseFor(presetId, cfgMemory, vendor); return b ? { ref: { type: b.ref.type, mts: b.ref.mts }, bits: b.bits, derived: !!b.derived } : null; };
+
+  // 選べる構成。メモリ固定なら null。{ ref, bits, options:[{ type, speeds:[...], ocSpeeds:[...](OC 不可の種別は空), max, s, src }], imc }。imcId = 入れ替えたメモコンの id(省略 = 元のチップのまま)
+  function optionsOf(presetId, imcId) {
+    const e = effEntry(presetId, imcId != null ? { imc: imcId } : null);
+    return e && !e.error ? { ref: Object.assign({}, e.ref), bits: e.bits, refBits: e.refBits || e.bits, imc: e.imc ? { id: e.imc.id, name: e.imc.name } : null, options: e.options.map((x) => Object.assign({}, x, { speeds: x.speeds.slice(), ocSpeeds: ocSpeeds(x) })) } : null;
   }
   // メモリ固定(オンパッケージ。SDS_DATA.memoryFixed)。{ type, mts, gb, onPackage, fixed, s, src } か null。固定でないチップは null
   // gb は単一値(Lunar Lake。型番で 1 つ)か配列(Apple M。公式構成から選ぶ)。どちらでも、gbChoices(配列)・defaultGb・gbSelectable(配列のとき true)を付ける。
@@ -59,10 +102,13 @@
   const refOf = (presetId) => { const e = entry(presetId); return e ? { type: e.ref.type, mts: e.ref.mts } : null; };
 
   // 選択の検証。問題があれば日本語の理由、なければ null。oc は true か未指定のみ(false は不可 = 表現を 1 通りにする)
-  function check(presetId, sel) {
-    const e = entry(presetId);
-    if (!e) return 'このチップはメモリ構成を選べません(メモリが SoC に固定、または混合設計です)';
+  function check(presetId, sel, cfgMemory, vendor) {
+    if (!baseFor(presetId, cfgMemory, vendor)) return 'このチップはメモリ構成を選べません(メモリが SoC に固定、または混合設計です)';
     if (!isSel(sel)) return 'メモリ構成の形式が違います(type と mts が必要です)';
+    if (sel.imc !== undefined && typeof sel.imc !== 'string') return 'メモリ構成の imc(メモリコントローラの id)は文字列にしてください';
+    const e = effEntry(presetId, sel, cfgMemory, vendor);
+    if (!e) return 'このチップ(旧世代)は、メモリコントローラを入れ替えたときだけメモリ構成を選べます';
+    if (e.error) return e.error;
     if (sel.oc !== undefined && sel.oc !== true) return 'メモリ構成の oc は true か未指定にしてください';
     const o = e.options.find((x) => x.type === sel.type);
     if (!o) return `このチップは ${sel.type} に対応していません(対応: ${e.options.map((x) => x.type).join('、')})`;
@@ -78,15 +124,23 @@
   // preset.id と preset.cfg.mem(選択。無ければ基準構成)から係数を出す。preset は評価用の実効プリセットでもよい
   function evaluate(preset) {
     const id = preset && preset.id;
-    const e = entry(id);
-    if (!e) return { active: false, stFactor: 1, mtFactor: 1, dramScale: 1, stBwFactor: 1 };
-    let sel = preset.cfg && preset.cfg.mem;
-    let invalid = false;
-    if (!isSel(sel) || check(id, sel)) { invalid = sel != null; sel = e.ref; } // 不正な選択は基準構成として扱う(parse が拒否するので通常は来ない)
+    const cm = preset && preset.cfg ? preset.cfg.memory : undefined; const vd = preset ? preset.vendor : undefined;
+    let sel = preset && preset.cfg && preset.cfg.mem;
+    let e = effEntry(id, sel, cm, vd); let badImc = false;
+    if (!e || e.error) { // 表に無い・旧世代でメモコン未入れ替え・不明なメモコン
+      const b = e && e.error ? baseFor(id, cm, vd) : null; // 不明なメモコンは、元のチップの基準構成として扱う(parse が拒否するので通常は来ない)
+      if (!b || b.derived) return { active: false, stFactor: 1, mtFactor: 1, dramScale: 1, stBwFactor: 1 };
+      e = b; sel = null; badImc = true;
+    }
+    let invalid = !!badImc;
+    if (!isSel(sel) || check(id, sel, cm, vd)) { invalid = invalid || sel != null; sel = e.ref; e = e.imc ? effEntry(id, null, cm, vd) || e : e; } // 不正な選択は基準構成として扱う(parse が拒否するので通常は来ない)
     const oc = sel.oc === true;
-    const isRef = !oc && sel.type === e.ref.type && sel.mts === e.ref.mts;
-    const bw = bandwidthGBs(sel.mts, e.bits); const bwRef = bandwidthGBs(e.ref.mts, e.bits);
-    const bwRatio = isRef ? 1 : bw / bwRef;
+    const imc = e.imc || null;
+    const isRef = !oc && !imc && sel.type === e.ref.type && sel.mts === e.ref.mts;
+    const refBits = e.refBits || e.bits;
+    const bw = bandwidthGBs(sel.mts, e.bits); const bwRef = bandwidthGBs(e.ref.mts, refBits);
+    const bwRaw = isRef ? 1 : bw / bwRef;
+    const capped = bwRaw > MAX_BW_RATIO; const bwRatio = capped ? MAX_BW_RATIO : bwRaw; // 実測の範囲を超える分は評価に入れない
     const lat = LATENCY_NS[sel.type] != null ? LATENCY_NS[sel.type] : null; const latRef = LATENCY_NS[e.ref.type] != null ? LATENCY_NS[e.ref.type] : null;
     const latRatio = !isRef && lat != null && latRef != null ? lat / latRef : 1; // どちらかが未取得なら遅延の効果なし(1)
     const stBwFactor = isRef ? 1 : Math.pow(bwRatio, B_ST);
@@ -95,8 +149,11 @@
     const measuredMax = GB7_MEASURED_MAX[sel.type];
     const extrapolated = oc && !(measuredMax != null && sel.mts <= measuredMax); // OC のうち GB7 実測の範囲外(DDR4 のすべて、DDR5 の 8000 超)
     const selection = oc ? { type: sel.type, mts: sel.mts, oc: true } : { type: sel.type, mts: sel.mts };
+    if (imc) selection.imc = imc.id;
     return {
       active: true, invalid, isRef, oc, extrapolated, selection, ref: { type: e.ref.type, mts: e.ref.mts }, label: label(selection), refLabel: label(e.ref), bits: e.bits,
+      // メモコン入れ替えのときだけ足す項目(足さない従来の結果は、キー・値とも変えない)
+      ...(imc ? { imc: { id: imc.id, name: imc.name, bits: imc.bits }, refBits, derivedBase: !!e.derived, capped, bwRaw } : {}),
       bwGBs: bw, refBwGBs: bwRef, bwRatio, latNs: lat, refLatNs: latRef, latRatio, latKnown: lat != null && latRef != null,
       stBwFactor, dramScale: latRatio, mtFactor, mtRange,
     };
@@ -109,7 +166,7 @@
     if (m.isRef) return { config: `メモリ ${m.label}(基準構成。補正なし)`, mt: null };
     const lat = m.latKnown ? `、遅延 ${m.refLatNs}→${m.latNs} ns(種別の代表値)` : '、遅延は未取得(帯域のみ)';
     return {
-      config: `メモリ ${m.label}(基準 ${m.refLabel})。理論帯域 ${m.refBwGBs.toFixed(1)}→${m.bwGBs.toFixed(1)} GB/s${lat}`,
+      config: `メモリ ${m.label}(基準 ${m.refLabel})。理論帯域 ${m.refBwGBs.toFixed(1)}→${m.bwGBs.toFixed(1)} GB/s(${m.refBits || m.bits}→${m.bits} bit)${m.capped ? `。帯域の比 ${m.bwRaw.toFixed(2)} 倍は、実測の範囲を超えるため ${MAX_BW_RATIO} 倍で頭打ち` : ''}${lat}`,
       mt: `MT 係数 ${pct(m.mtFactor)}(範囲 ${pct(m.mtRange[0])}〜${pct(m.mtRange[1])})`,
     };
   }
@@ -122,7 +179,8 @@
   const OC_WARNING = 'メモリ OC は安定動作を保証しません。この速度での動作は推定(確度:低)です';
   const OC_EXTRAPOLATION = 'この OC 速度は GB7 の実測(DDR5-8000 まで・9950X の MT のみ)の範囲外で、外挿です(確度:低)';
 
-  const api = { B_MT, B_MT_RANGE, B_ST, LATENCY_NS, OC_LADDER, GB7_MEASURED_MAX, WARNING, OC_WARNING, OC_EXTRAPOLATION, label, bandwidthGBs, optionsOf, fixedOf, gbOrDefault, refOf, check, evaluate, describe, describeParts };
+  const IMC_WARNING = 'メモリコントローラの入れ替えは仮想の設計です。性能は帯域と遅延の係数だけで見積もり(確度:低)、メモコン・PHY の面積と電力・ダイ上の大きさは未取得で評価に入れていません(実際は入れ替えで面積・電力が変わります)。コアの設計は変えていないので、コア側がメモリの帯域を使い切れるとは限りません';
+  const api = { IMC_WARNING, MAX_BW_RATIO, ctrlOf, controllersFor, baseFor, baseRefOf, baseInfoOf, B_MT, B_MT_RANGE, B_ST, LATENCY_NS, OC_LADDER, GB7_MEASURED_MAX, WARNING, OC_WARNING, OC_EXTRAPOLATION, label, bandwidthGBs, optionsOf, fixedOf, gbOrDefault, refOf, check, evaluate, describe, describeParts };
   root.SDS = root.SDS || {}; root.SDS.sim = root.SDS.sim || {}; root.SDS.sim.memory = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

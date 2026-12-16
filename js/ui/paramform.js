@@ -99,11 +99,16 @@
   // メモリ欄の表示用データ。選択式にできない設計(混合・D、cfg なし)は null。
   // 戻り: { kind:'fixed' }(メモリ固定のチップ) | { kind:'select', selectable(改良モードで編集可), locked, types:[{type, label, srcText}], speeds:[], single(種別が 1 つ), sel, ref, isRef, label, refLabel, bwGBs, refBwGBs, bits, note }
   // ocOn: 画面の「メモリ OC」トグル(既定オフ)。オンか、すでに OC を選んでいるときだけ、OC の速度を速度の選択肢に足す(DDR4 / DDR5 のみ)
+  const IMC_NOTE = 'メモリコントローラ(メモコン)を入れ替えると、そのチップの対応する種別・速度が部品のものに変わります(古い CPU でも新しいメモリを使えます)。性能は帯域と遅延の係数だけで見積もり(確度:低)、メモコン・PHY の面積と電力は未取得で評価に入れていません。';
   function memoryView(design, ocOn) {
     if (!design || !design.cfg || design.presetId == null) return null;
     const M = memApi();
-    const opts = M.optionsOf(design.presetId);
+    const imcId = (design.cfg.mem && design.cfg.mem.imc) || null;
+    const opts = M.optionsOf(design.presetId, imcId);
     if (!opts) {
+      // 旧世代(表に無い Intel / AMD): メモコンを入れ替えたときだけメモリ構成を選べる(2026-12-16)
+      const bi = M.baseInfoOf(design.presetId); const ctl = M.controllersFor(design.presetId);
+      if (bi && bi.derived && ctl.length) { const md = modeInfo(design); return { kind: 'swapOnly', baseLabel: M.label(bi.ref), baseBits: bi.bits, controllers: ctl, imc: null, selectable: !!(md && md.clockEditable), note: IMC_NOTE }; }
       const f = M.fixedOf(design.presetId);
       if (f && f.gbSelectable) {
         // 種別・速度は固定(読み取り専用)、容量だけ公式構成から選ぶ(Apple M。design.memGb。評価には使わない)
@@ -124,6 +129,7 @@
     const ocAvailable = opts.options.some((x) => x.ocSpeeds.length > 0);
     const showOc = !!(ocOn || m.oc) && !!o && o.ocSpeeds.length > 0;
     return {
+      controllers: M.controllersFor(design.presetId), imc: m.imc ? m.imc.id : null, imcName: m.imc ? m.imc.name : null, capped: !!m.capped, bwRaw: m.bwRaw, imcNote: IMC_NOTE,
       kind: 'select', selectable: !!(mode && mode.clockEditable), locked: false, single: opts.options.length === 1,
       types: opts.options.map((x) => ({ type: x.type, srcText: `${SRC_TEXT[x.s] || x.s}: ${x.src}`, max: x.max, ocCapable: x.ocSpeeds.length > 0 })),
       speeds: o ? o.speeds.slice() : [], ocSpeeds: showOc ? o.ocSpeeds.slice() : [], ocAvailable, ocOn: !!(ocOn || m.oc), oc: m.oc, extrapolated: m.extrapolated, sel: m.selection, ref: m.ref, isRef: m.isRef, label: m.label, refLabel: m.refLabel, bwGBs: m.bwGBs, refBwGBs: m.refBwGBs, bits: m.bits,

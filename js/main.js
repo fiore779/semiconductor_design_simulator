@@ -137,7 +137,7 @@
   }
   function renderParamsPanel() {
     if (isMix()) { clear($('params')); return; }
-    PM.renderParams($('params'), design, { onCount: (t, v, i) => onParamEdit('count', t, v, i), onClock: (t, v, i) => onParamEdit('clock', t, v, i), onL3: (v, i) => onParamEdit('l3', null, v, i), onMemory: onMemoryEdit, onMemoryGb: onMemoryGbEdit, onMemoryUi: renderParamsPanel, onUnlock }, paramMsgs);
+    PM.renderParams($('params'), design, { onCount: (t, v, i) => onParamEdit('count', t, v, i), onClock: (t, v, i) => onParamEdit('clock', t, v, i), onL3: (v, i) => onParamEdit('l3', null, v, i), onMemory: onMemoryEdit, onMemoryCtrl: onMemoryCtrlEdit, onMemoryGb: onMemoryGbEdit, onMemoryUi: renderParamsPanel, onUnlock }, paramMsgs);
   }
   const peakOf = (d) => { const p = d && ctx.presets.find((q) => q.id === d.presetId); return (p && p.power && p.power.peak) || null; };
   const rangeOf = (d) => { const p = d && ctx.presets.find((q) => q.id === d.presetId); return (p && p.power && p.power.range) || null; };
@@ -300,11 +300,23 @@
     if (!design) return;
     const cur = design.cfg && design.cfg.mem;
     if (cur && cur.type === type && cur.mts === mts && (cur.oc === true) === (oc === true)) { paramMsgs = {}; renderParamsPanel(); return; }
-    const res = DS.setMemory(design, type, mts, oc === true);
+    const imc = cur && cur.imc ? cur.imc : undefined;
+    const res = DS.setMemory(design, type, mts, oc === true, imc);
     if (!res.ok) { paramMsgs = { memory: res.reason }; renderParamsPanel(); return; }
     const MEM = window.SDS.sim.memory;
     const before = cur ? PF.fmtParamValue({ id: 'memory' }, MEM.label(cur)) : '基準';
-    if (!commit(res.design, PF.editLabel('memory', null, before, MEM.label(oc === true ? { type, mts, oc: true } : { type, mts })), false)) renderParamsPanel();
+    if (!commit(res.design, PF.editLabel('memory', null, before, MEM.label(res.design.cfg.mem)), false)) renderParamsPanel();
+  }
+  // メモリコントローラの入れ替え(2026-12-16)。null で元のチップに戻す。選択肢に無いもの・ロック中は design.js が断る
+  function onMemoryCtrlEdit(imcId) {
+    if (!design) return;
+    const cur = design.cfg && design.cfg.mem; if ((cur && cur.imc || null) === imcId) { paramMsgs = {}; renderParamsPanel(); return; }
+    const res = DS.setMemoryController(design, imcId);
+    if (!res.ok) { paramMsgs = { memory: res.reason }; renderParamsPanel(); return; }
+    paramMsgs = {};
+    const MEM = window.SDS.sim.memory; const ref = MEM.baseRefOf(design.presetId);
+    const before = MEM.label(cur || ref); const after = res.design.cfg.mem ? MEM.label(res.design.cfg.mem) : MEM.label(ref);
+    if (!commit(res.design, PF.editLabel('memory', null, before, after), false)) renderParamsPanel();
   }
   // メモリ容量の編集(メモリ固定のチップのうち容量を選べるもの。Apple M。設計書 §5.2.4)。評価は変わらない
   function onMemoryGbEdit(gb) {

@@ -58,12 +58,22 @@
       el.appendChild(box); return;
     }
     if (v.kind === 'fixed') { box.appendChild(h('p', { class: 'note', text: v.text })); el.appendChild(box); return; }
+    const ctlSel = () => select('pf-mem-ctrl', 'メモリコントローラ', [{ value: '', text: '元のまま(チップ内蔵)' }].concat(v.controllers.map((c) => ({ value: c.id, text: `${c.name} — ${c.types}・${c.bits} bit` }))), v.imc || '', false, (val) => cb.onMemoryCtrl(val || null));
+    if (v.kind === 'swapOnly') {
+      box.appendChild(h('p', { text: `メモリ: ${v.baseLabel}(旧世代。メモコンを入れ替えると新しいメモリを選べます)` }));
+      if (v.selectable) box.appendChild(ctlSel()); else box.appendChild(h('p', { class: 'small', text: '読み取り専用です。ロックを解除して改良モードにすると、メモコンを入れ替えられます。' }));
+      box.appendChild(more('補足', { key: 'params:mem' }, [h('p', { class: 'small', text: v.note })]));
+      if (msgs && msgs.memory) box.appendChild(h('p', { class: 'err pmsg', role: 'alert', text: `✗ ${msgs.memory}` }));
+      el.appendChild(box); return;
+    }
     if (!v.selectable) {
       box.appendChild(h('p', { text: `メモリ構成: ${v.label}${v.isRef ? '(基準構成)' : ''}` }));
+      if (v.imcName) box.appendChild(h('p', { class: 'small', text: `メモリコントローラ: ${v.imcName}(入れ替え済み)` }));
       box.appendChild(h('p', { class: 'small', text: v.locked ? '再現モードでは公開値との比較を保つため、基準構成に固定されています。ロックを解除して改良モードにすると、種別と速度を選べます(選ぶと編集済みになり、公開値との差は出なくなります)。' : '読み取り専用です。' }));
     } else {
+      box.appendChild(ctlSel());
       if (v.single) box.appendChild(h('p', { class: 'small', text: `種別は ${v.types[0].type} のみ対応(速度だけ選べます)` }));
-      else box.appendChild(select('pf-mem-type', '種別', v.types.map((t) => ({ value: t.type, text: t.type })), v.sel.type, false, (t) => cb.onMemory(t, PF.pickSpeed(root.SDS.sim.memory.optionsOf(design.presetId), t), false)));
+      else box.appendChild(select('pf-mem-type', '種別', v.types.map((t) => ({ value: t.type, text: t.type })), v.sel.type, false, (t) => cb.onMemory(t, PF.pickSpeed(root.SDS.sim.memory.optionsOf(design.presetId, v.sel.imc), t), false)));
       const speedOpts = v.speeds.map((s) => ({ value: String(s), text: String(s) })).concat(v.ocSpeeds.map((s) => ({ value: `oc${s}`, text: `${s} (OC)` })));
       box.appendChild(select('pf-mem-speed', '速度 (MT/s)', speedOpts, speedValue(v.sel), false, (val) => {
         const oc = /^oc/.test(val); cb.onMemory(v.sel.type, Number(val.replace(/^oc/, '')), oc);
@@ -74,11 +84,13 @@
           h('input', { id: 'pf-mem-oc', type: 'checkbox', checked: v.ocOn ? true : null, onchange: (e) => {
             ocOn = !!e.target.checked;
             // オフにしたとき OC を選んでいたら、同じ種別の対応最大(通常)に戻す
-            if (!ocOn && v.oc) cb.onMemory(v.sel.type, PF.pickSpeed(root.SDS.sim.memory.optionsOf(design.presetId), v.sel.type), false);
+            if (!ocOn && v.oc) cb.onMemory(v.sel.type, PF.pickSpeed(root.SDS.sim.memory.optionsOf(design.presetId, v.sel.imc), v.sel.type), false);
             else cb.onMemoryUi();
           } }))));
       }
       box.appendChild(h('p', { class: 'small', text: `理論帯域 ${v.bwGBs.toFixed(1)} GB/s(基準 ${v.refLabel}: ${v.refBwGBs.toFixed(1)} GB/s、${v.bits} bit)` }));
+      if (v.imc) box.appendChild(h('p', { class: 'small warn-note', text: `メモリコントローラ入れ替え済み: ${v.imcName}(${v.bits} bit)。${v.capped ? `帯域の比 ${v.bwRaw.toFixed(2)} 倍は実測の範囲を超えるため、評価は 2 倍で頭打ち。` : ''}面積・電力は反映していません(未取得)` }));
+      memNotes.push(h('p', { class: 'small', text: v.imcNote }));
       memNotes.push(h('p', { class: 'small', text: `対応: ${v.srcText}` }), h('p', { class: 'small', text: v.ocNote }));
       if (!v.isRef) box.appendChild(h('p', { class: 'small warn-note', text: `メモリ構成による係数は推定(確度:低)。MT 係数 ${v.mtPct >= 0 ? '+' : ''}${v.mtPct.toFixed(1)}%(感度は GB7 実測の区間ごとの値 0.14〜0.27)` }));
       if (v.oc) box.appendChild(h('p', { class: 'small warn-note', text: `OC は安定動作を保証しません。推定(確度:低)。${v.extrapolated ? 'この速度は GB7 の実測(DDR5-8000 まで)の範囲外で、外挿です。' : ''}` }));

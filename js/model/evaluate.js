@@ -381,7 +381,7 @@
     const preset0 = ctx.presets.find((p) => p.id === design.presetId) || null;
     const hasCfg = !!(preset0 && design.cfg && Array.isArray(design.cfg.cores));
     // 基準以外のメモリ構成が選ばれていれば、cfg と baseCfg が(読み込みの不整合などで)同じでも編集済み扱い: 公開値との差は補正後の値になるので出さない
-    const memNonRef = hasCfg && !!design.cfg.mem && !!sims().memory && (() => { const m = sims().memory.evaluate({ id: preset0.id, cfg: { mem: design.cfg.mem } }); return m.active && !m.isRef; })();
+    const memNonRef = hasCfg && !!design.cfg.mem && !!sims().memory && (() => { const m = sims().memory.evaluate({ id: preset0.id, vendor: preset0.vendor, cfg: { mem: design.cfg.mem, memory: preset0.cfg && preset0.cfg.memory } }); return m.active && !m.isRef; })();
     // 設定範囲(power.range)内で選んだ TDP(package.tdpW)。範囲の上限(既定)以外なら、公開値(既定の設定での測定)とは条件が違うので編集済み扱い
     const rg = preset0 && preset0.power && preset0.power.range;
     const tdpSel = rg && design.package && typeof design.package.tdpW === 'number' && design.package.tdpW >= rg.minW && design.package.tdpW <= rg.maxW ? design.package.tdpW : null;
@@ -447,6 +447,7 @@
       if (st.ok) st.confidence = 'low';
       result.warnings.push({ level: 'warn', text: sims().memory.WARNING });
       result.warnings.push({ level: 'info', text: sims().memory.describe(mm) });
+      if (mm.imc) result.warnings.push({ level: 'warn', text: sims().memory.IMC_WARNING });
       if (mm.oc) result.warnings.push({ level: 'warn', text: sims().memory.OC_WARNING });
       if (mm.extrapolated) result.warnings.push({ level: 'warn', text: sims().memory.OC_EXTRAPOLATION });
     }

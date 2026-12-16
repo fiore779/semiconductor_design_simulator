@@ -307,17 +307,42 @@
 
   // メモリ構成(種別と速度 MT/s)。そのチップの選択肢(SDS_DATA.memory)にあるものだけ。メモリ固定・混合は不可。再現モードでも可(2026-11-18)
   // oc=true は対応最大を超えるメモリ OC(DDR4 / DDR5 のみ。選択に oc:true の印を付ける)
-  function setMemory(design, type, mts, oc) {
+  // imc = 入れ替えたメモリコントローラの id(省略 = 元のチップのまま。旧世代のチップは imc が必須)
+  function setMemory(design, type, mts, oc, imc) {
     if (!design.cfg) return fail('編集用のパラメータがありません');
     const M = memoryApi();
     const sel = oc === true ? { type, mts, oc: true } : { type, mts };
-    const bad = M ? M.check(design.presetId, sel) : 'メモリのモジュールがありません';
+    if (imc) sel.imc = imc;
+    const { cm, vd } = presetMem(design);
+    const bad = M ? M.check(design.presetId, sel, cm, vd) : 'メモリのモジュールがありません';
     if (bad) return fail(bad);
     const d = clone(design);
-    // baseCfg に mem が無い古い設計は、基準構成を補って「編集済み」の判定(cfg と baseCfg の比較)を合わせる
-    if (d.baseCfg && !d.baseCfg.mem) d.baseCfg.mem = M.refOf(design.presetId);
+    // baseCfg に mem が無い古い設計は、基準構成を補って「編集済み」の判定(cfg と baseCfg の比較)を合わせる(旧世代は基準を持たない: メモコンの入れ替えが無ければ mem 自体が無い)
+    if (d.baseCfg && !d.baseCfg.mem) { const ref = M.refOf(design.presetId); if (ref) d.baseCfg.mem = ref; }
     d.cfg.mem = sel;
     return { ok: true, design: d, relaid: false };
+  }
+  // メモリコントローラの入れ替え(2026-12-16)。imcId = null で元のチップのメモコンに戻す。入れ替えたときの種別・速度は、元と違う種別があればそれ(新しいメモリを使う)の対応最大、なければ最初の種別の対応最大
+  function setMemoryController(design, imcId) {
+    if (!design.cfg) return fail('編集用のパラメータがありません');
+    const M = memoryApi(); if (!M) return fail('メモリのモジュールがありません');
+    const { cm, vd } = presetMem(design);
+    if (imcId == null) {
+      const d = clone(design); const ref = M.refOf(design.presetId);
+      if (ref) d.cfg.mem = { type: ref.type, mts: ref.mts }; else delete d.cfg.mem;
+      return { ok: true, design: d, relaid: false };
+    }
+    if (!M.baseFor(design.presetId, cm, vd)) return fail('このチップはメモリコントローラを入れ替えられません(メモリが SoC に固定、または混合設計です)');
+    const c = M.ctrlOf(imcId); if (!c) return fail(`メモリコントローラ「${imcId}」は選択肢にありません`);
+    const base = M.baseRefOf(design.presetId, cm, vd);
+    const o = c.options.find((x) => x.type !== base.type) || c.options[0];
+    return setMemory(design, o.type, o.speeds[o.speeds.length - 1], false, imcId);
+  }
+  // 設計のプリセットの cfg.memory(旧世代の基準構成の導出用)とベンダー
+  const presetMemOf = (id) => presetMem({ presetId: id });
+  function presetMem(design) {
+    const a = root.SDS_DATA && root.SDS_DATA.presets; const p = Array.isArray(a) ? a.find((x) => x.id === design.presetId) : null;
+    return { cm: p && p.cfg ? p.cfg.memory : null, vd: p ? p.vendor : null };
   }
 
   // メモリ容量(GB)の選択。メモリ固定で容量が複数の公式構成から選べるチップ(Apple M)だけ。選択肢に無い値・ロック中(再現モード)は不可。
@@ -704,7 +729,7 @@
     if (ref && d.baseCfg && typeof d.baseCfg === 'object' && (d.baseCfg.mem !== undefined || (d.cfg && d.cfg.mem !== undefined))) {
       d.baseCfg.mem = ref; // 常に基準(キーの順序も揃える。cfg との比較は JSON の文字列比較)
       const c = d.cfg && d.cfg.mem;
-      if (c) d.cfg.mem = c.oc === true ? { type: c.type, mts: c.mts, oc: true } : { type: c.type, mts: c.mts };
+      if (c) { d.cfg.mem = c.oc === true ? { type: c.type, mts: c.mts, oc: true } : { type: c.type, mts: c.mts }; if (typeof c.imc === 'string') d.cfg.mem.imc = c.imc; }
       else if (d.cfg && typeof d.cfg === 'object') d.cfg.mem = { type: ref.type, mts: ref.mts }; // cfg に選択が無ければ基準
     }
     fixLegacyL3(d, null);
@@ -876,8 +901,9 @@
     if (c.mem !== undefined) {
       const m = c.mem; const M = memoryApi();
       if (m === null || typeof m !== 'object' || Array.isArray(m)) return `${name}: mem の形式が違います`;
-      if (Object.keys(m).some((k) => k !== 'type' && k !== 'mts' && k !== 'oc')) return `${name}: mem に不明な項目があります`;
-      const bad = M ? M.check(presetId, m) : 'メモリ構成を検証できません';
+      if (Object.keys(m).some((k) => k !== 'type' && k !== 'mts' && k !== 'oc' && k !== 'imc')) return `${name}: mem に不明な項目があります`;
+      const pm = presetMemOf(presetId);
+      const bad = M ? M.check(presetId, m, pm.cm, pm.vd) : 'メモリ構成を検証できません';
       if (bad) return `${name}: mem: ${bad}`;
     }
     const types = new Set();
@@ -896,7 +922,7 @@
 
   const api = {
     SCHEMA, dieRole, dieSize, fromPreset, clone, validate, serialize, parse, addCoreDef, fitDieToBlocks,
-    cfgFromPreset, ensureCfg, defaultPackage, fromScratch, addPart, removeBlock, setBlockClock, setDieSize, deriveCfg, checkDieSize, isMix, ensurePackage, setCooling, setSubstrate, setPowerLimit, setTdp, setCoreCount, setClock, setL3, setMemory, setMemoryGb, unlock, withCfg, clockOf, relayoutCompute,
+    cfgFromPreset, ensureCfg, defaultPackage, fromScratch, addPart, removeBlock, setBlockClock, setDieSize, deriveCfg, checkDieSize, isMix, ensurePackage, setCooling, setSubstrate, setPowerLimit, setTdp, setCoreCount, setClock, setL3, setMemory, setMemoryController, setMemoryGb, unlock, withCfg, clockOf, relayoutCompute,
   };
   root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.design = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

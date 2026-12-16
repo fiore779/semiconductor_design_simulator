@@ -116,8 +116,22 @@
     table[id] = { ref: e.ref, bits: e.bits, options: e.opts.map((x) => ({ type: x.type, speeds: speedsOf(x.type, x.max), max: x.max, s: x.s, src: x.src })) };
   });
 
+  // メモリコントローラ(メモコン)の部品表(2026-12-16。ユーザー指示「メモコンを入れ替えたら古い CPU でも新しいメモリを使えるように」)。
+  //   実在のチップのメモコン(対応する種別・速度の上限・バス幅)を、上の表(公式の仕様: Intel ARK・amd.com)からそのまま取る。新しい値は足さない([公表])。
+  //   入れ替えると、そのチップの種別・速度の選択肢が部品表のものに変わる(基準構成は元のチップのまま)。面積・電力・ダイ上の大きさは未取得で、評価には入れない。
+  const CTRL_FROM = [
+    ['amd-zen1', 'AMD Zen 1 世代(Ryzen 1000)', 'amd-zen1-1800x'], ['amd-zen3', 'AMD Zen 3 世代(Ryzen 5000・AM4)', 'amd-zen3-5800x'],
+    ['amd-zen4', 'AMD Zen 4 世代(Ryzen 7000・AM5)', 'amd-zen4-7700'], ['amd-zen5', 'AMD Zen 5 世代(Ryzen 9000・AM5)', 'amd-zen5-9700x'],
+    ['amd-strix', 'AMD Strix Point(Ryzen AI 9 HX 370。DDR5 / LPDDR5X)', 'amd-strix-hx370'], ['amd-epyc8', 'AMD EPYC 7001(8 チャネル DDR4)', 'amd-epyc-7401'],
+    ['intel-adl', 'Intel 第 12 世代(DDR4 / DDR5 両対応)', 'intel-adl-12900k'], ['intel-rpl', 'Intel 第 13・14 世代(DDR4 / DDR5 両対応)', 'intel-rpl-14900k'],
+    ['intel-mtl', 'Intel Meteor Lake(LPDDR5X / DDR5)', 'intel-mtl-185h'], ['intel-arl', 'Intel Arrow Lake(DDR5-6400)', 'intel-arl-285k'],
+    ['intel-ptl', 'Intel Panther Lake(LPDDR5X-9600)', 'intel-ptl-x9-388h'],
+  ];
+  const memctrl = CTRL_FROM.map((c) => ({ id: 'imc-' + c[0], name: c[1], from: c[2], bits: table[c[2]].bits, options: table[c[2]].options }));
+
   root.SDS_DATA = root.SDS_DATA || {};
   root.SDS_DATA.memory = table;
+  root.SDS_DATA.memctrl = memctrl;
   root.SDS_DATA.memoryLadder = LADDER;
   root.SDS_DATA.memoryFixed = FIXED;
 })(typeof window !== 'undefined' ? window : globalThis);
