@@ -373,3 +373,8 @@ details.more[open] > summary { color: var(--text); }
 @media (max-width: 1200px) { #gpuws { grid-template-columns: minmax(250px, 290px) minmax(200px, 1fr) minmax(250px, 330px); } }
 @media (max-width: 760px) { #gpuws { display: flex; flex-direction: column; overflow: auto; } #gpuws-left, #gpuws-right { overflow: visible; border: none; border-bottom: 1px solid var(--border); max-height: none; } #gpuws-bottom { max-height: none; grid-template-columns: 1fr; } }
 #workarea[hidden] { display: none; }
+
+/* メモリ欄: 長いメモコン名の選択肢で欄が左の列より広がらないようにする */
+#pf-memory { min-width: 0; }
+#pf-memory select { max-width: 100%; }
+#pf-memory li { overflow-wrap: anywhere; }

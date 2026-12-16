@@ -62,6 +62,7 @@
     if (v.kind === 'swapOnly') {
       box.appendChild(h('p', { text: `メモリ: ${v.baseLabel}(旧世代。メモコンを入れ替えると新しいメモリを選べます)` }));
       if (v.selectable) box.appendChild(ctlSel()); else box.appendChild(h('p', { class: 'small', text: '読み取り専用です。ロックを解除して改良モードにすると、メモコンを入れ替えられます。' }));
+      box.appendChild(compareBox(design, cb));
       box.appendChild(more('補足', { key: 'params:mem' }, [h('p', { class: 'small', text: v.note })]));
       if (msgs && msgs.memory) box.appendChild(h('p', { class: 'err pmsg', role: 'alert', text: `✗ ${msgs.memory}` }));
       el.appendChild(box); return;
@@ -98,9 +99,27 @@
       if (v.oc) box.appendChild(h('p', { class: 'small warn-note', text: `OC は安定動作を保証しません。推定(確度:低)。${v.extrapolated ? 'この速度は GB7 の実測(DDR5-8000 まで)の範囲外で、外挿です。' : ''}` }));
     }
     memNotes.push(h('p', { class: 'small', text: v.note }));
+    box.appendChild(compareBox(design, cb));
     box.appendChild(more('補足', { key: 'params:mem' }, memNotes));
     if (msgs && msgs.memory) box.appendChild(h('p', { class: 'err pmsg', role: 'alert', text: `✗ ${msgs.memory}` }));
     el.appendChild(box);
+  }
+
+  // 比較表(開いたときだけ計算する。行が多く、毎回の描き直しで評価を回さないため)
+  function compareBox(design, cb) {
+    const out = h('div', null);
+    const btn = h('button', { type: 'button', id: 'pf-mem-compare', onclick: () => {
+      clear(out);
+      const r = cb.memoryCompare ? cb.memoryCompare(design) : null;
+      if (!r) { out.appendChild(h('p', { class: 'small', text: '比較できる構成がありません。' })); return; }
+      const f = (v) => (v == null ? '—' : Math.round(v).toLocaleString());
+      const d = (v) => (v == null ? '' : `(${v >= 0 ? '+' : ''}${v.toFixed(1)}%)`);
+      out.appendChild(h('ul', { class: 'small', style: 'list-style:none;padding:0;margin:6px 0' }, r.rows.map((x) => h('li', { style: `padding:4px 0;border-top:1px solid var(--border)${x.current ? ';font-weight:bold' : ''}` },
+        h('div', { text: `${x.current ? '▶ ' : ''}${x.name} — ${x.config}` }),
+        h('div', { text: `帯域 ${x.bwGBs.toFixed(1)} GB/s${x.capped ? '*' : ''} ・ ST ${f(x.st)}${d(x.stPct)} ・ MT ${f(x.mt)}${d(x.mtPct)}` })))));
+      out.appendChild(h('p', { class: 'small', text: '▶ = 選択中。% は元のチップの基準構成に対する差。* は帯域の比が 2 倍を超えて評価を頭打ちにした行。推定(確度:低)。面積・電力は反映していません。' }));
+    } }, 'メモリ構成を比較');
+    return h('div', null, btn, out);
   }
 
   // cb: { onCount(type, str, input), onClock(type, str, input), onL3(str, input), onMemory(type, mts, oc), onMemoryUi(), onUnlock() }.。msgs: { 'count:P': '…', 'clock:P': '…', l3: '…' }

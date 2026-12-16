@@ -137,7 +137,7 @@
   }
   function renderParamsPanel() {
     if (isMix()) { clear($('params')); return; }
-    PM.renderParams($('params'), design, { onCount: (t, v, i) => onParamEdit('count', t, v, i), onClock: (t, v, i) => onParamEdit('clock', t, v, i), onL3: (v, i) => onParamEdit('l3', null, v, i), onMemory: onMemoryEdit, onMemoryCtrl: onMemoryCtrlEdit, onMemoryCh: onMemoryChEdit, onMemoryGb: onMemoryGbEdit, onMemoryUi: renderParamsPanel, onUnlock }, paramMsgs);
+    PM.renderParams($('params'), design, { onCount: (t, v, i) => onParamEdit('count', t, v, i), onClock: (t, v, i) => onParamEdit('clock', t, v, i), onL3: (v, i) => onParamEdit('l3', null, v, i), onMemory: onMemoryEdit, onMemoryCtrl: onMemoryCtrlEdit, onMemoryCh: onMemoryChEdit, memoryCompare: (d) => PF.memoryCompare(d, (x) => EV.evaluate(x, ctx), DS), onMemoryGb: onMemoryGbEdit, onMemoryUi: renderParamsPanel, onUnlock }, paramMsgs);
   }
   const peakOf = (d) => { const p = d && ctx.presets.find((q) => q.id === d.presetId); return (p && p.power && p.power.peak) || null; };
   const rangeOf = (d) => { const p = d && ctx.presets.find((q) => q.id === d.presetId); return (p && p.power && p.power.range) || null; };

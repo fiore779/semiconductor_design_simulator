@@ -140,6 +140,32 @@
     };
   }
 
+  // メモリ構成の比較表(2026-12-18)。元のメモコン(表にあるチップは各種別の対応最大。旧世代は元の構成)と、入れ替えられる各メモコン・各種別の対応最大を、同じ設計で評価して並べる。
+  // evaluate(design) は呼び出し側が渡す(純関数)。戻り: null(入れ替えも選択もできない)か { rows:[{ name, config, bwGBs, st, mt, stPct, mtPct, capped, current }] }。差は元のチップの基準構成に対する %
+  function memoryCompare(design, evaluate, DSapi) {
+    if (!design || !design.cfg || design.presetId == null) return null;
+    const M = memApi(); const D = DSapi || root.SDS.model.design;
+    const ctl = M.controllersFor(design.presetId); if (!ctl.length) return null;
+    const baseR = D.setMemoryController(design, null); if (!baseR.ok) return null;
+    const baseEv = evaluate(baseR.design);
+    const score = (x) => (x && x.ok ? x.score : null);
+    const pct = (a, b) => (a != null && b ? (a / b - 1) * 100 : null);
+    const curKey = JSON.stringify(design.cfg.mem || null);
+    const rows = [];
+    const push = (name, d) => {
+      const ev = evaluate(d); const mem = d.cfg.mem; const m = ev.memory;
+      const st = score(ev.st); const mt = score(ev.mt);
+      const bi = M.baseInfoOf(design.presetId);
+      rows.push({ name, config: mem ? M.label({ type: mem.type, mts: mem.mts }) : M.label(bi.ref), bwGBs: m ? m.bwGBs : M.bandwidthGBs(bi.ref.mts, bi.bits, bi.ref.type),
+        st, mt, stPct: pct(st, score(baseEv.st)), mtPct: pct(mt, score(baseEv.mt)), capped: !!(m && m.capped), current: JSON.stringify(mem || null) === curKey });
+    };
+    const own = M.optionsOf(design.presetId);
+    if (own) own.options.forEach((o) => { const r = D.setMemory(design, o.type, o.max); if (r.ok) push('元のメモコン', r.design); });
+    else push('元のメモコン', baseR.design);
+    ctl.forEach((c) => { const o2 = M.optionsOf(design.presetId, c.id); if (!o2) return; o2.options.forEach((o) => { const r = D.setMemory(design, o.type, o.max, false, c.id); if (r.ok) push(c.name, r.design); }); });
+    return { rows };
+  }
+
   // 履歴ラベル。field: 'count' | 'clock' | 'l3' | 'memory'(before / after は「DDR5-5600」のような文字列)
   function editLabel(field, type, before, after) {
     if (field === 'count') return `${type} コア数 ${before}→${after}`;
@@ -207,7 +233,7 @@
 
   const api = {
     clockOf, parseCount, parseClock, parseL3, modeInfo, isEdited, showDiff, showRepro, paramRows, editLabel,
-    fmtParamValue, paramDiffRows, memoryView, pickSpeed, deltaView, fmtScore, resultRows, verdictHeadline, trimNum, NOT_RECOMPUTED, OPTIMISTIC_NOTE, MT_ALWAYS_LOW,
+    fmtParamValue, paramDiffRows, memoryView, memoryCompare, pickSpeed, deltaView, fmtScore, resultRows, verdictHeadline, trimNum, NOT_RECOMPUTED, OPTIMISTIC_NOTE, MT_ALWAYS_LOW,
   };
   root.SDS = root.SDS || {}; root.SDS.ui = root.SDS.ui || {}; root.SDS.ui.paramform = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

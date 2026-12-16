@@ -95,3 +95,16 @@ test('チャネル数(2026-12-17): DDR だけ 1ch に減らせる。帯域が半
   assert.ok(!DS.setMemory(d0, 'DDR5', 5600, false, undefined, 2).ok, '全チャネルは未指定');
   assert.ok(!DS.setMemory(impr('intel-mtl-185h'), 'LPDDR5X', 7467, false, undefined, 1).ok, 'LPDDR は固定');
 });
+
+test('比較表(2026-12-18): 元のメモコンと入れ替え候補を同じ設計で評価して並べる。旧世代も出る。差は基準構成に対して', () => {
+  const PF = require('../js/ui/paramform.js');
+  const d = impr('intel-c2-cnr-e6600');
+  const t = PF.memoryCompare(d, ev, DS);
+  assert.strictEqual(t.rows[0].name, '元のメモコン');
+  assert.ok(t.rows[0].current && Math.abs(t.rows[0].mtPct) < 1e-9);
+  assert.ok(t.rows.length > 10);
+  assert.ok(t.rows.slice(1).every((x) => x.bwGBs > 0 && x.mt > 0));
+  const s = PF.memoryCompare(impr('amd-zen3-5800x'), ev, DS);
+  assert.ok(s.rows.some((x) => x.name === '元のメモコン' && x.current));
+  assert.strictEqual(PF.memoryCompare(impr('apple-m1'), ev, DS), null);
+});
