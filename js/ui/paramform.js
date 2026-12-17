@@ -109,7 +109,7 @@
     if (!opts) {
       // 旧世代(表に無い Intel / AMD): メモコンを入れ替えたときだけメモリ構成を選べる(2026-12-16)
       const bi = M.baseInfoOf(design.presetId); const ctl = M.controllersFor(design.presetId);
-      if (bi && bi.derived && ctl.length) { const md = modeInfo(design); return { kind: 'swapOnly', baseLabel: M.label(bi.ref), baseBits: bi.bits, controllers: ctl, imc: null, selectable: !!(md && md.clockEditable), note: bi.phone ? `${IMC_NOTE}${PHONE_NOTE}` : IMC_NOTE }; }
+      if (bi && bi.derived && ctl.length) { const md = modeInfo(design); return { kind: 'swapOnly', baseLabel: M.label(bi.ref), baseBits: bi.bits, controllers: ctl, imc: null, selectable: !!(md && md.clockEditable), note: bi.phone ? `${IMC_NOTE}${PHONE_NOTE}${bi.bitsSec ? `このチップのバス幅(${bi.bits} bit)は二次情報(Wikipedia)です。` : ''}` : IMC_NOTE }; }
       const f = M.fixedOf(design.presetId);
       if (f && f.gbSelectable) {
         // 種別・速度は固定(読み取り専用)、容量だけ公式構成から選ぶ(Apple M。design.memGb。評価には使わない)

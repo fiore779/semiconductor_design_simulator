@@ -114,7 +114,7 @@ test('スマホ SoC(2026-12-18): LPDDR のメモコンだけ入れ替えられ�
   assert.ok(ids('qc-865').includes('imc-mt-9500') && ids('qc-865').includes('imc-lpddr6-jedec'));
   assert.ok(!ids('qc-865').includes('imc-intel-arl') && !ids('qc-865').includes('imc-intel-ptl'));
   assert.ok(!ids('intel-rpl-14900k').includes('imc-mt-9500'));
-  assert.deepStrictEqual(ids('qc-8elite'), [], 'バス幅の記載がない');
+  assert.deepStrictEqual(ids('qc-8elite-x-gen6'), [], '速度の記述がない');
   const d0 = impr('qc-865');
   const r = DS.setMemoryController(d0, 'imc-lpddr6-jedec'); assert.ok(r.ok, r.reason);
   assert.ok(ev(r.design).mt.score > ev(d0).mt.score);
@@ -128,4 +128,16 @@ test('スマホ SoC の画面表示: 入れ替えの選択肢と「実物は固�
   assert.strictEqual(v.kind, 'swapOnly');
   assert.ok(/実物のスマホ SoC はメモリがパッケージに固定/.test(v.note) && v.controllers.length >= 3);
   assert.strictEqual(ev(impr('mt-9400')).memory, null);
+});
+
+test('バス幅の記述がないスマホ SoC は二次情報の表で補う(画面に明記)。速度の記述がなければ対象外', () => {
+  const PF = require('../js/ui/paramform.js');
+  assert.strictEqual(M.baseInfoOf('qc-8elite').bits, 64);
+  assert.strictEqual(M.baseInfoOf('qc-7gen4').bits, 32);
+  assert.ok(/二次情報/.test(PF.memoryView(impr('qc-8elite')).note));
+  assert.ok(!/二次情報/.test(PF.memoryView(impr('mt-9400')).note));
+  assert.strictEqual(ev(impr('qc-8elite')).memory, null);
+  assert.strictEqual(M.baseInfoOf('qc-4gen2'), null); // メモリの記述なし
+  assert.strictEqual(M.baseInfoOf('qc-8elite-x-gen6'), null); // 速度(MT/s)の記述なし
+  assert.ok(ev(DS.setMemoryController(impr('qc-8elite'), 'imc-lpddr6-jedec').design).memory.bwRatio > 1);
 });

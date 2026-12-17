@@ -148,6 +148,12 @@
   root.SDS_DATA = root.SDS_DATA || {};
   root.SDS_DATA.memory = table;
   root.SDS_DATA.memctrl = memctrl;
+  // プリセットの記述にバス幅がないスマホ SoC のバス幅(2026-12-17。二次情報: Wikipedia の Snapdragon 一覧表の原文で確認)
+  const WIKI_SD = 'https://en.wikipedia.org/wiki/List_of_Qualcomm_Snapdragon_systems_on_chips';
+  const phoneBits = {};
+  [[64, ['qc-8elite', 'qc-8elite-gen5', 'qc-8s-gen3', 'qc-8s-gen4', 'qc-7plus-gen3']], [32, ['qc-780g', 'qc-7gen3', 'qc-7gen4']]]
+    .forEach(([bits, ids]) => ids.forEach((id) => { phoneBits[id] = { bits, s: 'sec', src: WIKI_SD }; }));
+  root.SDS_DATA.phoneBits = phoneBits;
   root.SDS_DATA.memoryLadder = LADDER;
   root.SDS_DATA.memoryFixed = FIXED;
 })(typeof window !== 'undefined' ? window : globalThis);
