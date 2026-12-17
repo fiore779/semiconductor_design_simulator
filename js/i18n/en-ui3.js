@@ -97,4 +97,42 @@
     // ---- warnings ----
     'エラーが ${1} 件あります。「下段」で表示できます': 'There are ${1} error(s). Show them in the "Bottom" pane'
   });
+  // メモリ構成・メモコンの入れ替え(2026-12-17)
+  root.I18N.add({
+    "LPDDR6 規格の上限": "LPDDR6 standard maximum",
+    "JEDEC。仮想のメモコン": "JEDEC; virtual controller",
+    "Xiaomi XRING O3(LPDDR6-10667・96 bit)": "Xiaomi XRING O3 (LPDDR6-10667, 96 bit)",
+    "MediaTek Dimensity 8200(LPDDR5-6400・64 bit)": "MediaTek Dimensity 8200 (LPDDR5-6400, 64 bit)",
+    "MediaTek Dimensity 9500(LPDDR5X-10667・64 bit)": "MediaTek Dimensity 9500 (LPDDR5X-10667, 64 bit)",
+    "システム全体(CPU + GPU)": "Whole system (CPU + GPU)",
+    "(CPU に含む)": "(included in CPU)",
+    "総合 ÷ 電力": "Combined ÷ power",
+    "電源容量の目安": "Suggested PSU size",
+    "点/W": "pts/W",
+    "メモリコントローラ(メモコン)を入れ替えると、そのチップの対応する種別・速度が部品のものに変わります(古い CPU でも新しいメモリを使えます)。性能は帯域と遅延の係数だけで見積もり(確度:低)、メモコン・PHY の面積と電力は未取得で評価に入れていません。": "Swapping the memory controller changes the supported memory types and speeds to those of the new part (even old CPUs can use new memory). Performance is estimated only from bandwidth and latency factors (confidence: low); area and power of the controller and PHY are not obtained and not evaluated.",
+    "実物のスマホ SoC はメモリがパッケージに固定されていて交換できません。ここでの入れ替えは仮想の設計です。": "On a real phone SoC the memory is fixed in the package and cannot be replaced. The swap here is a virtual design.",
+    "このチップのバス幅(${1} bit)は二次情報(Wikipedia)です。": "The bus width of this chip (${1} bit) is secondary information (Wikipedia).",
+    "このチップのバス幅(": "The bus width of this chip (",
+    " bit)は二次情報(Wikipedia)です。": " bit) is secondary information (Wikipedia).",
+    "元のまま(チップ内蔵)": "Unchanged (built into the chip)",
+    "LPDDR6 規格の上限(JEDEC。仮想のメモコン・96 bit)": "LPDDR6 standard maximum (JEDEC; virtual controller, 96 bit)",
+    "メモリ: ${1}(メモコンを入れ替えると別のメモリを選べます)": "Memory: ${1} (swap the memory controller to choose other memory)",
+    "読み取り専用です。ロックを解除して改良モードにすると、メモコンを入れ替えられます。": "Read-only. Unlock to switch to Improve mode to swap the memory controller.",
+    "メモリコントローラ: ${1}(入れ替え済み)": "Memory controller: ${1} (swapped)",
+    "種別は ${1} のみ対応(速度だけ選べます)": "Only ${1} is supported (only the speed can be chosen)",
+    "理論帯域 ${1} GB/s(基準 ${2}: ${3} GB/s、${4} bit)": "Theoretical bandwidth ${1} GB/s (base ${2}: ${3} GB/s, ${4} bit)",
+    "メモリコントローラ入れ替え済み: ${1}(${2} bit)。帯域の比 ${3} 倍は実測の範囲を超えるため、評価は 2 倍で頭打ち。面積・電力は反映していません(未取得)": "Memory controller swapped: ${1} (${2} bit). The bandwidth ratio of ${3}x exceeds the measured range, so the evaluation is capped at 2x. Area and power are not reflected (not obtained)",
+    "メモリコントローラ入れ替え済み: ${1}(${2} bit)。面積・電力は反映していません(未取得)": "Memory controller swapped: ${1} (${2} bit). Area and power are not reflected (not obtained)",
+    "メモリ構成を比較": "Compare memory configurations",
+    "比較できる構成がありません。": "There is no configuration to compare.",
+    "元のメモコン": "Original controller",
+    "▶ = 選択中。% は元のチップの基準構成に対する差。* は帯域の比が 2 倍を超えて評価を頭打ちにした行。推定(確度:低)。面積・電力は反映していません。": "▶ = selected. % is the difference from the base configuration of the original chip. * marks rows whose bandwidth ratio exceeds 2x and is capped. Estimate (confidence: low). Area and power are not reflected.",
+    "帯域 ${1} ・ ST ${2} ・ MT ${3}": "Bandwidth ${1} · ST ${2} · MT ${3}",
+    "チャネル数": "Channels",
+    "${1}(全チャネル・${2} bit)": "${1} (all channels, ${2} bit)",
+    "公開値をメモリ帯域の比 ${1} 倍で補正した推定。確度:低": "estimate: published value corrected by a memory bandwidth ratio of ${1}x; confidence: low",
+    "(公開値をメモリ帯域の比 ": " (published value corrected by memory bandwidth ratio ",
+    " 倍で補正した推定。確度:低)": "x; estimate, confidence: low)",
+    "GPU の値はメモリ帯域の比^0.37 で補正した推定です。別のベンチ(3DMark Time Spy・Radeon 780M・1 例)ではメモリ速度の効き方がもっと大きく(指数で約 0.5〜0.8)、この補正は控えめかもしれません。": "The GPU value is an estimate corrected by (memory bandwidth ratio)^0.37. In another benchmark (3DMark Time Spy, Radeon 780M, one case) memory speed mattered more (exponent about 0.5–0.8), so this correction may be conservative."
+  });
 })(typeof window !== 'undefined' ? window : globalThis);
