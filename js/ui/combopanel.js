@@ -57,6 +57,7 @@
         h('tr', null, h('td', { text: 'CPU MT(Geekbench 7)' }), h('td', { text: fmt(c.mt) }), h('td', { text: fmt(base.mtPub) })),
         h('tr', null, h('td', { text: `GPU(${gpuInfo.name}。OpenCL)` }), h('td', { text: gpuInfo.usePub && !gpuInfo.scaled ? '(公開値を使用)' : fmt(gpuInfo.pred) }), h('td', { text: fmt(gpuInfo.pub) })),
         h('tr', null, h('th', { text: `総合スコア(${GP.slotLabel(r.slot)})` }), h('th', { text: fmt(r.est) }), h('th', { text: fmt(r.pub) }))));
+      if (gpuInfo.scaled) out.appendChild(h('p', { class: 'small', id: 'cb-memscale', text: 'GPU の値はメモリ帯域の比^0.37 で補正した推定です。別のベンチ(3DMark Time Spy・Radeon 780M・1 例)ではメモリ速度の効き方がもっと大きく(指数で約 0.5〜0.8)、この補正は控えめかもしれません。' }));
       // システム全体(電力・面積・性能/電力)
       const sy = CB.system({ cpu: { powerW: base.powerW, areaMm2: base.areaMm2, powerSrc: base.powerSrc }, gpu: { powerW: gpuInfo.powerW, areaMm2: gpuInfo.areaMm2 }, gpuKind: r.slot, combined: r.est, reqSysW: gpuInfo.reqSysW });
       out.appendChild(h('h4', { text: 'システム全体(CPU + GPU)' }));
