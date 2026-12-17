@@ -24,7 +24,7 @@
     const { h } = root.SDS.ui.dom; const DG = root.SDS.ui.dialogs; const GP = root.SDS.ui.gpupanel;
     const fmt = (v, d) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d == null ? 0 : d }));
     const base = opts.cpuScores(null);
-    const sel = GP.activeSelection(base && base.presetId, base && base.memBwGBs);
+    const sel = GP.activeSelection(base && base.presetId, base && base.memBwGBs, base && base.memRatio);
     const gpuInfo = sel ? GP.selectionInfo(sel) : null;
     const wI = h('input', { type: 'range', min: '0', max: '100', step: '5', value: '50', id: 'cb-w', 'aria-label': 'CPU の重み(%)' });
     const wL = h('span', { id: 'cb-wl', text: 'CPU 50% / GPU 50%' });
@@ -55,7 +55,7 @@
         h('tr', null, h('th', { text: '' }), h('th', { text: '推定' }), h('th', { text: '公開値' })),
         h('tr', null, h('td', { text: 'CPU ST(Geekbench 7)' }), h('td', { text: fmt(c.st) }), h('td', { text: fmt(base.stPub) })),
         h('tr', null, h('td', { text: 'CPU MT(Geekbench 7)' }), h('td', { text: fmt(c.mt) }), h('td', { text: fmt(base.mtPub) })),
-        h('tr', null, h('td', { text: `GPU(${gpuInfo.name}。OpenCL)` }), h('td', { text: gpuInfo.usePub ? '(公開値を使用)' : fmt(gpuInfo.pred) }), h('td', { text: fmt(gpuInfo.pub) })),
+        h('tr', null, h('td', { text: `GPU(${gpuInfo.name}。OpenCL)` }), h('td', { text: gpuInfo.usePub && !gpuInfo.scaled ? '(公開値を使用)' : fmt(gpuInfo.pred) }), h('td', { text: fmt(gpuInfo.pub) })),
         h('tr', null, h('th', { text: `総合スコア(${GP.slotLabel(r.slot)})` }), h('th', { text: fmt(r.est) }), h('th', { text: fmt(r.pub) }))));
       // システム全体(電力・面積・性能/電力)
       const sy = CB.system({ cpu: { powerW: base.powerW, areaMm2: base.areaMm2, powerSrc: base.powerSrc }, gpu: { powerW: gpuInfo.powerW, areaMm2: gpuInfo.areaMm2 }, gpuKind: r.slot, combined: r.est, reqSysW: gpuInfo.reqSysW });

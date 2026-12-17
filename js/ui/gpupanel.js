@@ -39,19 +39,21 @@
   function getSelection() { const k = slots.dgpu ? 'dgpu' : slots.igpu ? 'igpu' : null; return k ? Object.assign({ slot: k }, slots[k]) : null; }
   // CPU プリセットに内蔵の iGPU(data/igpus.js の presetIgpu)。クロックはその SKU の値で上書きする。無ければ null
   // memBwGBs: その CPU のメモリ構成の理論帯域(メモリを選べる CPU だけ。js/sim/memory.js)。あれば iGPU の帯域をそれにする(iGPU は CPU とメモリを共有)。固定構成・不明なら iGPU 行の典型値のまま
-  function autoIgpu(presetId, memBwGBs) {
+  // memRatio: メモリを入れ替えたときの帯域の比(基準比。2 倍で頭打ち)。公開値を使う GPU(仕様が非公開の Adreno・Mali など)にだけ効かせる
+  function autoIgpu(presetId, memBwGBs, memRatio) {
     const m = presetId && ((root.SDS_DATA || {}).presetIgpu || {})[presetId]; if (!m) return null;
     const bw = typeof memBwGBs === 'number' && memBwGBs > 0 ? memBwGBs : null;
-    return { id: m.igpuId, over: Object.assign(m.boostMHz > 0 ? { boostMHz: m.boostMHz } : {}, bw ? { bwGBs: bw } : {}), auto: true };
+    return { id: m.igpuId, over: Object.assign(m.boostMHz > 0 ? { boostMHz: m.boostMHz } : {}, bw ? { bwGBs: bw } : {}), auto: true, ...(memRatio > 0 && memRatio !== 1 ? { memRatio } : {}) };
   }
   // 総合スコアに使う GPU: dGPU の選択 > iGPU の手動選択 > CPU 内蔵の iGPU(自動)。どれもなければ null
-  function activeSelection(presetId, memBwGBs) {
+  function activeSelection(presetId, memBwGBs, memRatio) {
     if (slots.dgpu) return Object.assign({ slot: 'dgpu' }, slots.dgpu);
     if (slots.igpu) return Object.assign({ slot: 'igpu' }, slots.igpu);
-    const a = autoIgpu(presetId, memBwGBs); return a ? Object.assign({ slot: 'igpu' }, a) : null;
+    const a = autoIgpu(presetId, memBwGBs, memRatio); return a ? Object.assign({ slot: 'igpu' }, a) : null;
   }
   const slotLabel = (k) => (k === 'igpu' ? 'iGPU 搭載時' : 'dGPU 搭載時');
   function selectionInfo(sel) {
+    // 公開値 × 帯域の比^C(C は dGPU の性能モデルの帯域の指数。チップ別の係数は使わない)
     const all = allData(); const g0 = all.find((x) => x.id === sel.id); if (!g0) return null;
     const e = estimate(all, sel.id, sel.over);
     const outRange = GP.extrapolated(all, Object.assign({}, g0, sel.over || {})); const usePub = (!e || e.predicted == null || outRange) && g0.openclScore > 0; // 推定モデルのない GPU(Apple・Adreno・Mali など)は公開値を GPU の値に使う
@@ -61,7 +63,8 @@
       if (sel.eval) { powerW = sel.eval.powerW; areaMm2 = sel.eval.areaMm2; powerSrc = '設計の推定'; }
       else { powerW = g0.tgpW || null; powerSrc = powerW ? '公表の TGP' : null; const of = (Dd.gpuOfficial || {})[g0.id]; reqSysW = of && of.reqSysW ? of.reqSysW : null; const die = (Dd.gpudies || []).find((x) => x.id === (Dd.gpuSkuDie || {})[g0.id]); areaMm2 = die ? die.areaMm2 : null; }
     }
-    return { powerW, areaMm2, powerSrc, reqSysW, id: g0.id, usePub, name: (sel.label ? sel.label + '(設計)' : g0.name) + (usePub ? (outRange ? '(学習範囲外のため公開値を使用)' : '(推定モデルなし。公開値を使用)') : '') + (sel.auto ? (sel.over && sel.over.boostMHz ? '(この CPU 内蔵。クロックはこの SKU の値' : '(この CPU 内蔵') + (sel.over && sel.over.bwGBs ? '・メモリ帯域はこの CPU のメモリ構成の ' + sel.over.bwGBs.toFixed(1) + ' GB/s' : '') + ')' : sel.over ? '(仕様を変更)' : ''), pred: usePub ? g0.openclScore : e ? e.predicted : null, pub: g0.openclScore, kind: g0.kind || 'dgpu' };
+    const scale = usePub && sel.memRatio > 0 ? Math.pow(sel.memRatio, GP.C) : 1; const scaled = scale !== 1;
+    return { powerW, areaMm2, powerSrc, reqSysW, id: g0.id, usePub, scaled, name: (sel.label ? sel.label + '(設計)' : g0.name) + (usePub ? (scaled ? `(公開値をメモリ帯域の比 ${sel.memRatio.toFixed(2)} 倍で補正した推定。確度:低)` : outRange ? '(学習範囲外のため公開値を使用)' : '(推定モデルなし。公開値を使用)') : '') + (sel.auto ? (sel.over && sel.over.boostMHz ? '(この CPU 内蔵。クロックはこの SKU の値' : '(この CPU 内蔵') + (!usePub && sel.over && sel.over.bwGBs ? '・メモリ帯域はこの CPU のメモリ構成の ' + sel.over.bwGBs.toFixed(1) + ' GB/s' : '') + ')' : sel.over ? '(仕様を変更)' : ''), pred: usePub ? g0.openclScore * scale : e ? e.predicted : null, pub: g0.openclScore, kind: g0.kind || 'dgpu' };
   }
   // 設計した GPU を総合スコアに使う(js/ui/gpudesign.js から)。id は同じ世代・区分の代表行、over は設計のシェーダー数・クロック・帯域
   function setSlot(kind, sel) { slots[kind === 'igpu' ? 'igpu' : 'dgpu'] = sel; }

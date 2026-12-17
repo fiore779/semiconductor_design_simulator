@@ -186,3 +186,13 @@ test('ケースファンの風量: 本数 × 最大風量 × 回転数 × 実効
   assert.ok(C.fanFlow({ fan: a, count: 6, speedFrac: 0.6, eff: 0.6 }).cfm > 1.99 * r.cfm && C.fanFlow({ fan: a, count: 3, speedFrac: 1, eff: 0.6 }).powerW > 4.6 * r.powerW, '本数で比例・電力は回転数の 3 乗(1/0.6³ = 4.63)');
   [{ fan: a, count: 0, speedFrac: 0.6, eff: 0.6 }, { fan: a, count: 13, speedFrac: 0.6, eff: 0.6 }, { fan: a, count: 2.5, speedFrac: 0.6, eff: 0.6 }, { fan: a, count: 3, speedFrac: 0, eff: 0.6 }, { fan: a, count: 3, speedFrac: 1.1, eff: 0.6 }, { fan: a, count: 3, speedFrac: 0.6, eff: 0 }, { count: 3, speedFrac: 0.6, eff: 0.6 }].forEach((x, i) => assert.strictEqual(C.fanFlow(x), null, 'case ' + i));
 });
+
+test('公開値を使う内蔵 GPU は、メモリを入れ替えると帯域の比^0.37 で補正する(推定と明記)。無指定なら公開値のまま', () => {
+  require(path.join(__dirname, '..', 'data', 'socgpus.js'));
+  const GP = globalThis.SDS.ui.gpupanel;
+  const a = GP.selectionInfo(GP.activeSelection('qc-865'));
+  const b = GP.selectionInfo(GP.activeSelection('qc-865', 153.6, 2));
+  assert.ok(a.usePub && !a.scaled && a.pred === a.pub);
+  assert.ok(b.scaled && Math.abs(b.pred / a.pred - Math.pow(2, 0.37)) < 1e-9 && b.pub === a.pub);
+  assert.ok(/確度:低/.test(b.name) && !/153\.6/.test(b.name));
+});

@@ -602,9 +602,9 @@
     const st = ev.st; const mt = ev.mt;
     if (!st || !st.ok || !mt || !mt.ok) return { ok: false, reason: 'この設計は ST・MT を計算できません(' + ((st && !st.ok && st.reason) || (mt && mt.reason) || '理由不明') + ')' };
     const cfg = design.cfg || null; const b = lastEval;
-    let memBwGBs = null;
-    try { const M = S.sim.memory; const m = design.presetId && M ? M.evaluate({ id: design.presetId, cfg: { mem: design.cfg && design.cfg.mem } }) : null; if (m && m.active && m.bwGBs > 0) memBwGBs = m.bwGBs; } catch (e) { memBwGBs = null; }
-    return { ok: true, presetId: design.presetId || null, memBwGBs, name: design.name, st: st.score, mt: mt.score, stPub: b.st && typeof b.st.published === 'number' ? b.st.published : null, mtPub: b.mt && typeof b.mt.published === 'number' ? b.mt.published : null, l3MB: cfg && typeof cfg.l3MB === 'number' ? cfg.l3MB : null, ...cpuPowerArea(b) };
+    let memBwGBs = null; let memRatio = null;
+    try { const M = S.sim.memory; const m = design.presetId && M ? M.evaluate({ id: design.presetId, cfg: { mem: design.cfg && design.cfg.mem } }) : null; if (m && m.active && m.bwGBs > 0) { memBwGBs = m.bwGBs; if (!m.isRef) memRatio = m.bwRatio; } } catch (e) { memBwGBs = null; }
+    return { ok: true, presetId: design.presetId || null, memBwGBs, memRatio, name: design.name, st: st.score, mt: mt.score, stPub: b.st && typeof b.st.published === 'number' ? b.st.published : null, mtPub: b.mt && typeof b.mt.published === 'number' ? b.mt.published : null, l3MB: cfg && typeof cfg.l3MB === 'number' ? cfg.l3MB : null, ...cpuPowerArea(b) };
   }
   if (S.ui.gpuws) S.ui.gpuws.onLeave = () => { renderButtons(); };
   $('m-gpudesign').addEventListener('click', () => { if (S.ui.gpuws) S.ui.gpuws.toggle(notify); });
