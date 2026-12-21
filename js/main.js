@@ -257,8 +257,8 @@
     scheduleSave();
     return true;
   }
-  const gws = () => (S.ui.gpuws && S.ui.gpuws.active() ? S.ui.gpuws : null); // GPU 画面のあいだは、元に戻す・保存などを GPU の設計に振り分ける
-  function leaveGpu() { if (S.ui.gpuws && S.ui.gpuws.active()) S.ui.gpuws.leave(); }
+  const gws = () => [S.ui.gpuws, S.ui.boardws].find((w) => w && w.active()) || null; // GPU 画面・基板画面のあいだは、元に戻す・保存などをその画面の設計に振り分ける
+  function leaveGpu() { const w = gws(); if (w) w.leave(); }
   function undo() { if (gws()) { gws().undo(); return; } dragRun = false; const d = history.undo(); if (d) applyHistory(d); }
   function redo() { if (gws()) { gws().redo(); return; } dragRun = false; const d = history.redo(); if (d) applyHistory(d); }
   function jumpTo(i) { dragRun = false; const d = history.jumpTo(i); if (d) applyHistory(d); }
@@ -504,7 +504,8 @@
     const rd = new FileReader();
     rd.onerror = () => notify('✗ ファイルを読めませんでした', 'err');
     rd.onload = () => {
-      if (S.ui.gpuws && S.ui.gpuws.isGpuFile(String(rd.result))) { S.ui.gpuws.loadText(String(rd.result)); return; } // GPU 設計のファイルは GPU 画面で開く
+      if (S.ui.gpuws && S.ui.gpuws.isGpuFile(String(rd.result))) { if (S.ui.boardws) S.ui.boardws.leave(); S.ui.gpuws.loadText(String(rd.result)); return; } // GPU 設計のファイルは GPU 画面で開く
+      if (S.ui.boardws && S.ui.boardws.isBoardFile(String(rd.result))) { if (S.ui.gpuws) S.ui.gpuws.leave(); S.ui.boardws.loadText(String(rd.result)); return; } // 基板のファイルは基板画面で開く
       leaveGpu();
       const r = DS.parse(String(rd.result));
       if (!r.ok) { notify(`✗ 開けません: ${r.reason}`, 'err'); return; }
@@ -607,7 +608,9 @@
     return { ok: true, presetId: design.presetId || null, memBwGBs, memRatio, name: design.name, st: st.score, mt: mt.score, stPub: b.st && typeof b.st.published === 'number' ? b.st.published : null, mtPub: b.mt && typeof b.mt.published === 'number' ? b.mt.published : null, l3MB: cfg && typeof cfg.l3MB === 'number' ? cfg.l3MB : null, ...cpuPowerArea(b) };
   }
   if (S.ui.gpuws) S.ui.gpuws.onLeave = () => { renderButtons(); };
-  $('m-gpudesign').addEventListener('click', () => { if (S.ui.gpuws) S.ui.gpuws.toggle(notify); });
+  $('m-gpudesign').addEventListener('click', () => { if (!S.ui.gpuws) return; if (S.ui.boardws) S.ui.boardws.leave(); S.ui.gpuws.toggle(notify); });
+  if (S.ui.boardws) S.ui.boardws.onLeave = () => { renderButtons(); };
+  $('m-board').addEventListener('click', () => { if (!S.ui.boardws) return; if (S.ui.gpuws) S.ui.gpuws.leave(); S.ui.boardws.toggle(notify); });
   $('m-combo').addEventListener('click', () => { if (S.ui.combopanel) S.ui.combopanel.openCombo({ cpuScores }); });
   $('m-undo').addEventListener('click', undo);
   $('m-redo').addEventListener('click', redo);

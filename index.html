@@ -18,6 +18,7 @@
     <button type="button" class="btn" id="m-preset" title="実在チップ(CPU・SoC)のプリセットを選ぶ">CPU プリセット</button>
     <button type="button" class="btn" id="m-gpu" aria-haspopup="dialog" title="GPU(dGPU・iGPU)のプリセットを選ぶ。Geekbench 7 OpenCL スコアの推定">GPU プリセット</button>
     <button type="button" class="btn" id="m-gpudesign" aria-pressed="false" title="メイン画面を GPU 画面に切り替える(再現・改良・混合・新規。dGPU はボードのメモリ・電源・PCIe まで。ダイの図・履歴・保存・書き出し)">GPU 画面</button>
+    <button type="button" class="btn" id="m-board" aria-pressed="false" title="基板(PC・ノート・スマホ)を作る。CPU・チップセット・メモリ・GPU などをスロットに差して、組み合わせを確認する">基板</button>
     <button type="button" class="btn" id="m-combo" aria-haspopup="dialog" title="今の CPU と選んだ GPU を合わせた総合スコア(キャッシュ共有は半分ずつ)">総合スコア</button>
     <span class="sep" aria-hidden="true"></span>
     <button type="button" class="btn" id="m-undo" title="元に戻す (Ctrl+Z)">↶ 元に戻す</button>
@@ -110,6 +111,7 @@
 <script src="js/i18n/en-model.js"></script>
 <script src="js/i18n/en-floorplan.js"></script>
 <script src="js/i18n/en-gpu.js"></script>
+<script src="js/i18n/en-board.js"></script>
 <script src="data/benchmarks/gb7-scores.js"></script>
 <script src="data/nodes.js"></script>
 <script src="data/substrates.js"></script>
@@ -127,6 +129,7 @@
 <script src="data/gpuofficial.js"></script>
 <script src="data/fans.js"></script>
 <script src="data/memory.js"></script>
+<script src="data/boards.js"></script>
 <script src="data/blocklib.js"></script>
 <script src="data/caplayouts.js"></script>
 <script src="data/history.js"></script>
@@ -146,6 +149,7 @@
 <script src="js/model/coredef.js"></script>
 <script src="js/model/usercores.js"></script>
 <script src="js/model/compat.js"></script>
+<script src="js/model/board.js"></script>
 <script src="js/model/evaluate.js"></script>
 <script src="js/model/diff.js"></script>
 <script src="js/history/history.js"></script>
@@ -178,6 +182,7 @@
 <script src="js/ui/gpupanel.js"></script>
 <script src="js/ui/gpudesign.js"></script>
 <script src="js/ui/gpuws.js"></script>
+<script src="js/ui/boardws.js"></script>
 <script src="js/ui/combopanel.js"></script>
 <script src="js/ui/params.js"></script>
 <script src="js/ui/packagepanel.js"></script>
