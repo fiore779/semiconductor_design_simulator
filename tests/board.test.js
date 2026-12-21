@@ -19,6 +19,21 @@ function desktop() {
   b = put(b, 'dimm', ddr5, 1); b = put(b, 'dimm', ddr5, 3);
   return b;
 }
+test('電源: CPU のピーク + GPU の TGP を容量と比べる。容量は保存して読み戻せる', () => {
+  let b = desktop();
+  b = put(b, 'pcie16', { gpuId: 'nv-rtx3050' });
+  const c = B.check(b);
+  assert.strictEqual(c.power.totalW, 88 + 130);
+  assert.ok(!c.issues.some((i) => /電源が足りない|の電力は/.test(i.text))); // 容量を入れていなければ何も出さない
+  b.psuW = 200;
+  assert.ok(B.check(b).issues.some((i) => i.level === 'warn' && /電源が足りない/.test(i.text)));
+  assert.strictEqual(B.check(b).errors, 0);
+  b.psuW = 650;
+  assert.ok(B.check(b).issues.some((i) => i.level === 'info' && /218 W/.test(i.text)));
+  assert.strictEqual(B.parse(B.serialize(b)).board.psuW, 650);
+  assert.strictEqual(B.parse(B.serialize(Object.assign({}, b, { psuW: -5 }))).board.psuW, undefined);
+});
+
 const errors = (b) => B.check(b).issues.filter((i) => i.level === 'error').map((i) => i.text);
 
 test('ひな形はどれも、空の状態で部品がはみ出さず重ならない', () => {

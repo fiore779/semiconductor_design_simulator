@@ -9,7 +9,7 @@
   const num = (v, min, max) => typeof v === 'number' && isFinite(v) && v >= min && v <= max;
   const formOf = (id) => data().forms.find((f) => f.id === id);
   const chipsetOf = (id) => data().chipsets.find((c) => c.id === id) || null;
-  const MIN_SIZE = 30; const MAX_SIZE = 600; const MAX_PARTS = 120;
+  const MIN_SIZE = 30; const MAX_SIZE = 600; const MAX_PARTS = 120; const MAX_PSU = 3000;
 
   function socketsOf(presetId) {
     const p = presetOf(presetId); if (!p) return null;
@@ -113,6 +113,15 @@
     return first.concat(all.filter((t) => !first.includes(t)));
   }
 
+  // 電力の合計: CPU は公表のピーク(なければ TDP)、グラフィックボードは TGP。メモリ・ストレージ・ファンなどは値がないので含めない
+  function powerOf(board) {
+    const cpu = board.parts.find((p) => data().parts[p.type].accepts === 'cpu' && p.insert);
+    const pw = cpu && (presetOf(cpu.insert.presetId) || {}).power; const x = pw && (pw.peak || pw.base);
+    if (!x || !x.w) return null;
+    const gpuW = board.parts.filter((p) => data().parts[p.type].accepts === 'gpu' && p.insert).reduce((a, p) => a + ((gpuOf(p.insert.gpuId) || {}).tgpW || 0), 0);
+    return { cpuW: x.w, cpuPeak: !!pw.peak, gpuW, totalW: x.w + gpuW };
+  }
+
   // 基板の全体を調べる。issues: { level:'error'|'warn'|'info', text, id }。summary: メモリ・帯域など
   function check(board) {
     const D = data(); const issues = [];
@@ -166,6 +175,12 @@
     if ((board.form === 'phone' || board.form === 'laptop') && !has('battery')) add('warn', 'バッテリー端子がありません');
     if (!ssd.length) add('info', 'ストレージ(SSD / UFS)がありません');
 
+    const power = powerOf(board);
+    if (power && board.psuW) {
+      if (power.totalW > board.psuW) add('warn', `電源が足りない可能性があります(CPU とグラフィックボードで ${power.totalW} W、電源は ${board.psuW} W)`);
+      else add('info', `CPU とグラフィックボードの電力は ${power.totalW} W です(電源 ${board.psuW} W。メモリ・ストレージ・ファンなどは含みません)`);
+    }
+
     // はみ出し・重なり(PoP は SoC に重ねるので除く)
     board.parts.forEach((p) => { const s = sizeOf(p); if (p.x + s.w > board.w + 0.01 || p.y + s.h > board.h + 0.01) add('error', `${D.parts[p.type].name} が基板からはみ出しています`, p.id); });
     for (let i = 0; i < board.parts.length; i++) for (let j = i + 1; j < board.parts.length; j++) {
@@ -189,7 +204,7 @@
     }
     const order = { error: 0, warn: 1, info: 2 };
     issues.sort((a, b) => order[a.level] - order[b.level]);
-    return { issues, errors: issues.filter((i) => i.level === 'error').length, memory, presetId: preset ? preset.id : null, cpuName: preset ? preset.name : null, gpus: gpus.map((s) => (gpuOf(s.insert.gpuId) || {}).name).filter(Boolean), storageGB: ssd.reduce((a, s) => a + (s.insert.gb || 0), 0) };
+    return { issues, errors: issues.filter((i) => i.level === 'error').length, memory, power, presetId: preset ? preset.id : null, cpuName: preset ? preset.name : null, gpus: gpus.map((s) => (gpuOf(s.insert.gpuId) || {}).name).filter(Boolean), storageGB: ssd.reduce((a, s) => a + (s.insert.gb || 0), 0) };
   }
 
   // 基板のメモリ構成を CPU の性能に反映する(改良モードの設計に当てはめて評価)。できないときは理由
@@ -226,6 +241,7 @@
     if (!formOf(o.form) || !num(o.w, MIN_SIZE, MAX_SIZE) || !num(o.h, MIN_SIZE, MAX_SIZE)) return bad('基板の寸法が正しくありません');
     if (!Array.isArray(o.parts) || o.parts.length > MAX_PARTS) return bad('部品の一覧が正しくありません');
     const D = data(); const board = { kind: 'sds-board', version: 1, name: String(o.name || '基板').slice(0, 80), form: o.form, w: o.w, h: o.h, parts: [] };
+    if (num(o.psuW, 1, MAX_PSU)) board.psuW = o.psuW;
     const ids = new Set();
     for (const p of o.parts) {
       if (!p || !Object.prototype.hasOwnProperty.call(D.parts, p.type) || typeof p.id !== 'string' || !/^p\d{1,4}$/.test(p.id) || ids.has(p.id) || !num(p.x, 0, MAX_SIZE) || !num(p.y, 0, MAX_SIZE)) return bad('部品の指定が正しくありません');
@@ -245,7 +261,7 @@
     return { ok: true, board };
   }
 
-  const api = { MIN_SIZE, MAX_SIZE, MAX_PARTS, fromTemplate, setForm, addPart, update, remove, sizeOf, socketsOf, allSockets, chipsetOf, cpuMemTypes, cpuMemBits, defaultSpeed, memChoices, check, performance, serialize, parse, isBoardFile };
+  const api = { MIN_SIZE, MAX_SIZE, MAX_PARTS, MAX_PSU, fromTemplate, setForm, addPart, update, remove, sizeOf, socketsOf, allSockets, chipsetOf, cpuMemTypes, cpuMemBits, defaultSpeed, memChoices, check, performance, serialize, parse, isBoardFile };
   root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.board = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

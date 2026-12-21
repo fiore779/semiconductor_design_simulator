@@ -35,15 +35,17 @@
     const palette = h('div', { id: 'bd-palette' }, Object.keys(D().parts).map((k) => h('button', { type: 'button', class: 'btn small-btn', 'data-part': k, onclick: () => { const r = B().addPart(board, k); if (!r.id) { notify('部品はこれ以上置けません。', 'err'); return; } selected = r.id; commit(r.board); } }, D().parts[k].name)));
     const svg = s('svg', { id: 'bd-svg', role: 'group' }); svg.setAttribute('aria-label', '基板の図');
     const props = h('div', { id: 'bd-props' }); const result = h('div', { id: 'bd-result', role: 'status', 'aria-live': 'polite' });
-    els = { tpl: tpl.el, form: form.el, wI, hI, svg, props, result };
+    const psu = h('input', { id: 'bd-psu', type: 'number', min: '1', max: String(B().MAX_PSU), step: '1', style: 'width:6em', onchange: (e) => { const v = Number(e.target.value); const n = Object.assign({}, board); if (v >= 1 && v <= B().MAX_PSU) n.psuW = v; else delete n.psuW; commit(n); render(); } });
+    els = { tpl: tpl.el, form: form.el, wI, hI, psu, svg, props, result };
     ws = h('section', { id: 'boardws', 'aria-label': '基板画面', hidden: 'hidden' },
       h('aside', { id: 'boardws-left', 'aria-label': '基板の操作' },
         h('div', { class: 'gpuws-head' }, h('strong', { text: '基板設計' }), h('button', { type: 'button', class: 'btn', id: 'bd-back', onclick: () => leave() }, 'CPU 画面へ戻る')),
         tpl.row, h('button', { type: 'button', class: 'btn', id: 'bd-load-template', onclick: () => { selected = null; commit(B().fromTemplate(els.tpl.value)); } }, 'このひな形で作り直す'),
         form.row, h('div', { class: 'pfield' }, h('label', { for: 'bd-w', text: '寸法 (mm)' }), h('div', { class: 'pinput' }, wI, ' × ', hI)),
+        h('div', { class: 'pfield' }, h('label', { for: 'bd-psu', text: '電源の容量 (W)' }), h('div', { class: 'pinput' }, psu)),
         h('h4', { text: '部品を追加' }), palette,
         h('p', { class: 'note small', text: '部品はドラッグで移動します。選んで矢印キー(Shift で 5mm)・R で回転・Delete で削除もできます。' }),
-        h('p', { class: 'note small', text: '部品の寸法と配置は模式です。電気配線・レーン数・電源容量の可否は確認していません。' })),
+        h('p', { class: 'note small', text: '部品の寸法と配置は模式です。電気配線・レーン数は確認していません。' })),
       h('section', { id: 'boardws-center', 'aria-label': '基板' }, svg),
       h('aside', { id: 'boardws-right', 'aria-label': '部品と結果' }, h('h3', { text: '選んだ部品' }), props, h('h3', { text: '基板のチェック' }), result));
     const app = $('app'); app.insertBefore(ws, $('workarea').nextSibling);
@@ -177,7 +179,9 @@
       row('メモリ', m ? `${m.type}-${m.mts}・${fmt(m.gb, 1)} GB・${m.modules} 個` : '—'),
       row('メモリの幅と帯域', m && m.bits ? `${m.bits} bit・${fmt(m.bwGBs, 1)} GB/s${m.bitsAssumed ? '(CPU の幅が不明なので 2 チャネルを仮定)' : ''}` : '—'),
       row('グラフィックボード', c.gpus.join(', ') || '—'),
+      row('電力の合計', c.power ? `${fmt(c.power.totalW)} W(CPU ${fmt(c.power.cpuW)} W・GPU ${fmt(c.power.gpuW)} W)` : '—'),
       row('ストレージ', c.storageGB ? `${fmt(c.storageGB)} GB` : '—')));
+    if (c.power && !c.power.cpuPeak) box.appendChild(h('p', { class: 'small', text: 'CPU のピーク電力は未取得のため、TDP で計算しています。' }));
     if (perf.ok) {
       const d = (v, b) => (v != null && b ? ` (${(v / b - 1) >= 0 ? '+' : ''}${((v / b - 1) * 100).toFixed(1)}%)` : '');
       box.appendChild(h('p', { id: 'bd-perf', text: `この構成の推定: ST ${fmt(perf.st)}${d(perf.st, perf.stock.st)} ・ MT ${fmt(perf.mt)}${d(perf.mt, perf.stock.mt)}` }));
@@ -193,7 +197,7 @@
   function render() {
     if (!ws || !board) return;
     const c = B().check(board);
-    els.form.value = board.form; els.wI.value = String(board.w); els.hI.value = String(board.h);
+    els.form.value = board.form; els.wI.value = String(board.w); els.hI.value = String(board.h); els.psu.value = board.psuW ? String(board.psuW) : '';
     const free = board.form === 'custom' || board.form === 'laptop' || board.form === 'phone';
     els.wI.disabled = !free; els.hI.disabled = !free;
     drawBoard(c.issues); drawProps(); drawResult(c); syncButtons();
@@ -243,6 +247,7 @@
   function summaryText() {
     const c = B().check(board);
     const lines = ['基板設計の要約(半導体設計シミュレーター)', `名前: ${board.name}`, `寸法: ${board.w} × ${board.h} mm`];
+    if (board.psuW) lines.push(`電源の容量: ${board.psuW} W`);
     board.parts.forEach((p) => lines.push(`- ${D().parts[p.type].name}: ${partLabel(p)}`));
     c.issues.forEach((i) => lines.push(`${i.level === 'error' ? 'エラー' : i.level === 'warn' ? '注意' : '情報'}: ${i.text}`));
     lines.push('※ 部品の寸法と配置は模式です。性能は推定です。');

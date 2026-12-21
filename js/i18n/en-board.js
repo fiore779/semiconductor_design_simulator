@@ -18,7 +18,7 @@
     "選んだ部品": "Selected part",
     "基板のチェック": "Board check",
     "部品はドラッグで移動します。選んで矢印キー(Shift で 5mm)・R で回転・Delete で削除もできます。": "Drag parts to move them. With a part selected: arrow keys move (Shift = 5 mm), R rotates, Delete removes.",
-    "部品の寸法と配置は模式です。電気配線・レーン数・電源容量の可否は確認していません。": "Part sizes and placement are schematic. Wiring, lane counts and power capacity are not checked.",
+    "部品の寸法と配置は模式です。電気配線・レーン数は確認していません。": "Part sizes and placement are schematic. Wiring and lane counts are not checked.",
     "部品はこれ以上置けません。": "No more parts can be placed.",
     "ATX デスクトップ": "ATX desktop",
     "Mini-ITX(小型)": "Mini-ITX (small)",
@@ -115,6 +115,12 @@
     "基板の書き出し": "Export board",
     "設計(JSON。開くと再現できます)と要約(テキスト)を書き出します。": "Export the design (JSON, reopen to restore) and a summary (text).",
     "設計 (JSON)": "Design (JSON)",
-    "要約 (テキスト)": "Summary (text)"
+    "要約 (テキスト)": "Summary (text)",
+    "電源の容量 (W)": "Power supply (W)",
+    "電力の合計": "Total power",
+    "${1} W(CPU ${2} W・GPU ${3} W)": "${1} W (CPU ${2} W, GPU ${3} W)",
+    "CPU のピーク電力は未取得のため、TDP で計算しています。": "The CPU peak power is not available, so TDP is used.",
+    "電源が足りない可能性があります(CPU とグラフィックボードで ${1} W、電源は ${2} W)": "The power supply may be too small (CPU and graphics card draw ${1} W; supply is ${2} W)",
+    "CPU とグラフィックボードの電力は ${1} W です(電源 ${2} W。メモリ・ストレージ・ファンなどは含みません)": "CPU and graphics card draw ${1} W (supply ${2} W; memory, storage, fans and so on are not included)"
   });
 })(typeof window !== 'undefined' ? window : globalThis);
