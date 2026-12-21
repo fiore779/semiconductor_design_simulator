@@ -43,3 +43,11 @@ test('辞書の ${n} は日本語側と英語側で同じ番号の組', () => {
   assert.deepStrictEqual(bad, []);
   assert.ok(src.length > 1000);
 });
+
+test('総合スコアとメモコン入れ替えの文が英語になる(日本語が残らない)', () => {
+  const c = { window: {} }; c.window = c; vm.createContext(c);
+  ['i18n', 'en-shell', 'en-ui1', 'en-ui2', 'en-ui3', 'en-render', 'en-model', 'en-floorplan', 'en-gpu'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(root, 'js/i18n', f + '.js'), 'utf8'), c));
+  c.I18N.setLang('en', { noSave: true });
+  ['CPU の重み', '室温 ℃', '= 64.9 CFM(フリーエアの公称 108 CFM × 実効係数。ファン電力 0.8 W)', '公開値ベースの総合との差: -0.6%',
+    'メモリ構成を比較', '元のまま(チップ内蔵)'].forEach((ja) => assert.ok(!/[ぁ-んァ-ヶ一-龠]/.test(c.I18N.t(ja)), ja + ' → ' + c.I18N.t(ja)));
+});
