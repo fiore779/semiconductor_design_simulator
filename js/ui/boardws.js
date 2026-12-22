@@ -257,17 +257,42 @@
     lines.push('※ 部品の寸法と配置は模式です。性能は推定です。');
     return lines.join('\n');
   }
+  // 図の画像: 画面の SVG を複製し、見た目の規則(css/app.css の .bd-*)を中に入れて単独で開けるようにする。選択の強調は外す
+  const IMG_CSS = '.bd-pcb{fill:#14532d;stroke:#4ade80;stroke-width:1.5px;vector-effect:non-scaling-stroke}.bd-part rect{fill:#475569;stroke:#cbd5e1;stroke-width:1px;vector-effect:non-scaling-stroke}.bd-part text{fill:#fff;font-family:sans-serif}.bd-cpu rect{fill:#334155}.bd-cpu.bd-filled rect{fill:#1d4ed8}.bd-mem rect{fill:#1f2937}.bd-mem.bd-filled rect{fill:#7c3aed}.bd-gpu.bd-filled rect{fill:#b45309}.bd-ssd.bd-filled rect{fill:#0f766e}.bd-chipset rect{fill:#9f1239}.bd-part.bd-bad rect{stroke:#f87171;stroke-width:2.5px;stroke-dasharray:6 3}';
+  function imageSize() { const k = 1000 / Math.max(board.w, board.h); return { w: Math.round(board.w * k * 1.06), h: Math.round(board.h * k * 1.06) }; }
+  function svgText() {
+    const c = els.svg.cloneNode(true); const z = imageSize();
+    c.removeAttribute('id'); c.removeAttribute('role'); c.removeAttribute('aria-label');
+    c.setAttribute('xmlns', NS); c.setAttribute('width', String(z.w)); c.setAttribute('height', String(z.h));
+    c.querySelectorAll('[tabindex]').forEach((g) => { g.removeAttribute('tabindex'); g.classList.remove('bd-selected'); });
+    const vb = c.getAttribute('viewBox').split(' ').map(Number);
+    const bg = s('rect', { x: vb[0], y: vb[1], width: vb[2], height: vb[3], fill: '#0b1220' });
+    c.insertBefore(bg, c.firstChild); c.insertBefore(s('style', {}, IMG_CSS), c.firstChild);
+    return new root.XMLSerializer().serializeToString(c);
+  }
+  function savePng() {
+    const z = imageSize(); const url = root.URL.createObjectURL(new root.Blob([svgText()], { type: 'image/svg+xml;charset=utf-8' }));
+    const img = new root.Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = z.w; cv.height = z.h; cv.getContext('2d').drawImage(img, 0, 0, z.w, z.h); root.URL.revokeObjectURL(url);
+      cv.toBlob((b) => { if (!b) { notify('✗ 画像を作れませんでした。', 'err'); return; } const a = document.createElement('a'); a.href = root.URL.createObjectURL(b); a.download = fileName('.png'); document.body.appendChild(a); a.click(); a.remove(); notify('基板の図を PNG で保存しました。', 'info'); }, 'image/png');
+    };
+    img.onerror = () => { root.URL.revokeObjectURL(url); notify('✗ 画像を作れませんでした。', 'err'); };
+    img.src = url;
+  }
   function openExport() {
     const DG = root.SDS.ui.dialogs;
     DG.open('基板の書き出し', h('div', { style: 'padding:10px 14px' },
-      h('p', { text: '設計(JSON。開くと再現できます)と要約(テキスト)を書き出します。' }),
+      h('p', { text: '設計(JSON。開くと再現できます)と要約(テキスト)、図の画像(SVG・PNG)を書き出します。' }),
       h('button', { type: 'button', class: 'btn primary', id: 'bx-json', onclick: () => save() }, '設計 (JSON)'), ' ',
-      h('button', { type: 'button', class: 'btn', id: 'bx-txt', onclick: () => download(summaryText(), fileName('.txt'), 'text/plain') }, '要約 (テキスト)')));
+      h('button', { type: 'button', class: 'btn', id: 'bx-txt', onclick: () => download(summaryText(), fileName('.txt'), 'text/plain') }, '要約 (テキスト)'), ' ',
+      h('button', { type: 'button', class: 'btn', id: 'bx-svg', onclick: () => { download(svgText(), fileName('.svg'), 'image/svg+xml'); notify('基板の図を SVG で保存しました。', 'info'); } }, '図 (SVG)'), ' ',
+      h('button', { type: 'button', class: 'btn', id: 'bx-png', onclick: () => savePng() }, '図 (PNG)')));
   }
 
   root.SDS.ui.boardws = {
     enter, leave, toggle, active: () => on, isBoardFile: (t) => B().isBoardFile(t),
     undo: () => step(-1), redo: () => step(1), canUndo: () => pos > 0, canRedo: () => pos < hist.length - 1,
-    save, loadText, openCompare: () => {}, openExport, summaryText, onLeave: null,
+    save, loadText, openCompare: () => {}, openExport, summaryText, svgText, onLeave: null,
   };
 })(window);
