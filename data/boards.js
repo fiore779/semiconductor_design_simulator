@@ -19,6 +19,7 @@
     chipset: P('チップセット', 24, 24),
     dimm: P('DIMM スロット', 8, 140, 'mem', { memForm: 'DIMM' }),
     sodimm: P('SO-DIMM スロット', 70, 32, 'mem', { memForm: 'SO-DIMM' }),
+    camm2: P('CAMM2 スロット(DDR5)', 78, 26, 'mem', { memForm: 'CAMM2' }),
     lpcamm: P('LPCAMM2 スロット', 78, 26, 'mem', { memForm: 'LPCAMM2' }),
     memchip: P('直付けメモリ', 14, 12, 'mem', { memForm: 'soldered' }),
     pop: P('PoP メモリ(SoC の上に重ねる)', 14, 14, 'mem', { memForm: 'PoP', onTop: true }),
@@ -90,7 +91,9 @@
     { id: 'blank', name: '空の基板', form: 'custom', parts: [] },
   ];
 
-  const data = { forms, parts, chipsets, sockets, templates, slotGens, lpGens, speeds };
+  // 形を切り替えられるメモリスロット。CAMM2 は DDR5、LPCAMM2 は LPDDR5 / LPDDR5X(形は同じで端子が違い、互換はない)。どちらも 1 枚で 128 bit
+  const slotKinds = ['dimm', 'sodimm', 'camm2', 'lpcamm'];
+  const data = { slotKinds, forms, parts, chipsets, sockets, templates, slotGens, lpGens, speeds };
   root.SDS_DATA = root.SDS_DATA || {}; root.SDS_DATA.boards = data;
   if (typeof module !== 'undefined' && module.exports) module.exports = data;
 })(typeof window !== 'undefined' ? window : globalThis);

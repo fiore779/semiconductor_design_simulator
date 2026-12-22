@@ -56,14 +56,16 @@
     if (type === 'cpu' && b.form === 'phone') { part.w = 14; part.h = 14; }
     if (type === 'dimm' || type === 'sodimm') part.gen = 'DDR5';
     if (type === 'chipset') part.chipset = null;
-    // 空いている場所を左上から探す(なければ中央)
-    const s = sizeOf(part); let found = false;
-    for (let y = 2; y + s.h <= b.h && !found; y += 4) for (let x = 2; x + s.w <= b.w; x += 4) {
-      if (!b.parts.some((o) => hit({ x, y, w: s.w, h: s.h }, o))) { part.x = x; part.y = y; found = true; break; }
-    }
-    if (!found) { part.x = (b.w - s.w) / 2; part.y = (b.h - s.h) / 2; }
-    clampPos(b, part); b.parts.push(part);
+    placeFree(b, part); clampPos(b, part); b.parts.push(part);
     return { board: b, id: part.id };
+  }
+  // 空いている場所を左上から探して置く(なければ中央)。ignore の部品は除いて探す
+  function placeFree(b, part, ignore) {
+    const s = sizeOf(part); const others = b.parts.filter((o) => o.id !== ignore);
+    for (let y = 2; y + s.h <= b.h; y += 4) for (let x = 2; x + s.w <= b.w; x += 4) {
+      if (!others.some((o) => hit({ x, y, w: s.w, h: s.h }, o))) { part.x = x; part.y = y; return true; }
+    }
+    part.x = (b.w - s.w) / 2; part.y = (b.h - s.h) / 2; return false;
   }
   function hit(r, part) { const s = sizeOf(part); return r.x < part.x + s.w && part.x < r.x + r.w && r.y < part.y + s.h && part.y < r.y + r.h; }
   // 部品を変える(位置・回転・ソケット・チップセット・世代・差し込み)。元の基板は変えない
@@ -72,6 +74,17 @@
     Object.assign(p, clone(patch));
     if (patch.socket !== undefined || patch.gen !== undefined) p.insert = null; // 形が変わるので抜く
     clampPos(b, p);
+    return b;
+  }
+  // メモリスロットの形を変える(DIMM / SO-DIMM / CAMM2 / LPCAMM2)。位置は保ち、差してあるメモリは抜く
+  function setSlotKind(board, id, kind) {
+    const b = clone(board); const p = b.parts.find((x) => x.id === id);
+    if (!p || !data().slotKinds.includes(p.type) || !data().slotKinds.includes(kind) || p.type === kind) return b;
+    p.type = kind; p.insert = null; delete p.w; delete p.h;
+    if (kind === 'dimm' || kind === 'sodimm') p.gen = 'DDR5'; else delete p.gen;
+    clampPos(b, p);
+    const s = sizeOf(p); // 形が変わって他と重なるときは、空いている場所へ移す
+    if (b.parts.some((o) => o.id !== id && !data().parts[o.type].onTop && hit({ x: p.x, y: p.y, w: s.w, h: s.h }, o))) { placeFree(b, p, id); clampPos(b, p); }
     return b;
   }
   const remove = (board, id) => { const b = clone(board); b.parts = b.parts.filter((p) => p.id !== id); return b; };
@@ -103,7 +116,8 @@
 
   // そのスロットに差せる種類の候補(先頭が初期値)。CPU・チップセットの対応するものを先にする
   function memChoices(board, part) {
-    if (part.type === 'lpcamm') return ['LPDDR5X'];
+    if (part.type === 'camm2') return ['DDR5'];
+    if (part.type === 'lpcamm') return ['LPDDR5X', 'LPDDR5'];
     if (part.type === 'dimm' || part.type === 'sodimm') return [part.gen];
     const cpu = board.parts.find((p) => data().parts[p.type].accepts === 'cpu' && p.insert);
     const cs = board.parts.map((p) => p.type === 'chipset' && chipsetOf(p.chipset)).find((c) => c && c.mem);
@@ -156,7 +170,8 @@
     filled.forEach((s) => {
       const t = D.parts[s.type]; const m = s.insert;
       if ((s.type === 'dimm' || s.type === 'sodimm') && m.type !== s.gen) add('error', `${s.gen} 用のスロットに ${m.type} は差せません(切り欠きの位置が違います)`, s.id);
-      if (s.type === 'lpcamm' && m.type !== 'LPDDR5X') add('error', 'LPCAMM2 は LPDDR5X だけです', s.id);
+      if (s.type === 'camm2' && m.type !== 'DDR5') add('error', 'CAMM2 は DDR5 だけです(LPDDR は LPCAMM2。形は同じで端子が違います)', s.id);
+      if (s.type === 'lpcamm' && m.type !== 'LPDDR5X' && m.type !== 'LPDDR5') add('error', 'LPCAMM2 は LPDDR5 / LPDDR5X だけです', s.id);
       if ((s.type === 'memchip' || s.type === 'pop') && !D.lpGens.concat(D.slotGens).includes(m.type)) add('error', 'このメモリの種類は分かりません', s.id);
       if (allowed && !allowed.includes(m.type)) add('error', `${chipsetMem ? 'チップセット' : 'CPU'} が対応していないメモリです(${m.type}。対応: ${allowed.join(' / ')})`, s.id);
       if (t.onTop && !cpus.some((c) => hit({ x: s.x, y: s.y, w: sizeOf(s).w, h: sizeOf(s).h }, c))) add('warn', 'PoP メモリは SoC の上に重ねて置きます', s.id);
@@ -194,7 +209,7 @@
     if (filled.length) {
       const type = filled[0].insert.type; const mts = Math.min(...filled.map((s) => s.insert.mts));
       const cpuBits = preset ? cpuMemBits(preset.id) : null;
-      const moduleBits = (s) => (s.type === 'lpcamm' ? 128 : s.type === 'dimm' || s.type === 'sodimm' ? 64 : null);
+      const moduleBits = (s) => (s.type === 'lpcamm' || s.type === 'camm2' ? 128 : s.type === 'dimm' || s.type === 'sodimm' ? 64 : null);
       const widths = filled.map(moduleBits);
       let bits = null; let assumed = false;
       if (widths.every((w) => w != null)) { const sum = widths.reduce((a, b) => a + b, 0); const max = cpuBits || 128; assumed = !cpuBits; bits = Math.min(sum, max); } else bits = cpuBits;
@@ -261,7 +276,7 @@
     return { ok: true, board };
   }
 
-  const api = { MIN_SIZE, MAX_SIZE, MAX_PARTS, MAX_PSU, fromTemplate, setForm, addPart, update, remove, sizeOf, socketsOf, allSockets, chipsetOf, cpuMemTypes, cpuMemBits, defaultSpeed, memChoices, check, performance, serialize, parse, isBoardFile };
+  const api = { MIN_SIZE, MAX_SIZE, MAX_PARTS, MAX_PSU, fromTemplate, setForm, addPart, update, setSlotKind, remove, sizeOf, socketsOf, allSockets, chipsetOf, cpuMemTypes, cpuMemBits, defaultSpeed, memChoices, check, performance, serialize, parse, isBoardFile };
   root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.board = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

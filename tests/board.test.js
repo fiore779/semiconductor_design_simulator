@@ -34,6 +34,28 @@ test('電源: CPU のピーク + GPU の TGP を容量と比べる。容量は�
   assert.strictEqual(B.parse(B.serialize(Object.assign({}, b, { psuW: -5 }))).board.psuW, undefined);
 });
 
+test('CAMM2: DDR5 だけ・LPCAMM2 は LPDDR5 / LPDDR5X だけ。1 枚で 128 bit。スロットの形を切り替えられる', () => {
+  let b = desktop();
+  b = B.update(b, find(b, 'dimm', 1).id, { insert: null }); b = B.update(b, find(b, 'dimm', 3).id, { insert: null });
+  const id = find(b, 'dimm', 0).id;
+  b = B.setSlotKind(b, id, 'camm2');
+  assert.strictEqual(find(b, 'camm2').gen, undefined);
+  assert.ok(!errors(b).some((x) => /重なって/.test(x)), errors(b).join()); // 形が変わっても重ならない場所へ移る
+  assert.deepStrictEqual(B.memChoices(b, find(b, 'camm2')), ['DDR5']);
+  b = B.update(b, id, { insert: ddr5 });
+  const c = B.check(b);
+  assert.strictEqual(c.memory.bits, 128);
+  assert.ok(!c.issues.some((i) => /CAMM2/.test(i.text)));
+  assert.ok(B.check(B.update(b, id, { insert: { type: 'LPDDR5X', mts: 7500, gb: 16 } })).issues.some((i) => /CAMM2 は DDR5/.test(i.text)));
+  const lp = B.setSlotKind(b, id, 'lpcamm');
+  assert.strictEqual(find(lp, 'lpcamm').insert, null);
+  assert.ok(B.check(B.update(lp, id, { insert: ddr5 })).issues.some((i) => /LPCAMM2 は/.test(i.text)));
+  assert.deepStrictEqual(B.memChoices(lp, find(lp, 'lpcamm')), ['LPDDR5X', 'LPDDR5']);
+  assert.strictEqual(find(B.setSlotKind(b, id, 'sodimm'), 'sodimm').gen, 'DDR5');
+  assert.strictEqual(find(B.setSlotKind(b, find(b, 'cpu').id, 'camm2'), 'cpu').type, 'cpu'); // CPU は変えない
+  assert.strictEqual(B.parse(B.serialize(b)).board.parts.find((p) => p.id === id).type, 'camm2');
+});
+
 const errors = (b) => B.check(b).issues.filter((i) => i.level === 'error').map((i) => i.text);
 
 test('ひな形はどれも、空の状態で部品がはみ出さず重ならない', () => {

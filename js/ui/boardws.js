@@ -158,7 +158,11 @@
       const sockets = board.parts.filter((x) => x.type === 'cpu').map((x) => x.socket);
       const fit = D().chipsets.filter((c) => c.sockets.some((x) => sockets.includes(x))); const other = D().chipsets.filter((c) => !fit.includes(c));
       add(choose('bd-chipset', 'チップセット', [['', '(未選択)'], { group: 'CPU のソケットに合う', items: fit.map((c) => [c.id, c.name]) }, { group: 'その他', items: other.map((c) => [c.id, `${c.name}(${c.sockets.join(' / ')})`]) }], p.chipset, (v) => commit(B().update(board, p.id, { chipset: v || null }))));
-    } else if (t.accepts === 'mem') add(...memForm(p));
+    } else if (t.accepts === 'mem') {
+      if (D().slotKinds.includes(p.type)) add(choose('bd-slotkind', 'スロットの形', D().slotKinds.map((k) => [k, D().parts[k].name]), p.type, (v) => commit(B().setSlotKind(board, p.id, v))));
+      if (p.type === 'camm2' || p.type === 'lpcamm') add(h('p', { class: 'note small', text: 'CAMM2(DDR5)と LPCAMM2(LPDDR5 / LPDDR5X)は形が同じで端子が違い、互換はありません。1 枚で 128 bit です。' }));
+      add(...memForm(p));
+    }
     else if (t.accepts === 'gpu') add(choose('bd-gpu', 'グラフィックボード', [['', '(空き)']].concat(root.SDS_DATA.gpus.map((g) => [g.id, g.name])), p.insert && p.insert.gpuId, (v) => commit(B().update(board, p.id, { insert: v ? { gpuId: v } : null }))));
     else if (t.accepts === 'ssd') add(choose('bd-ssd', p.type === 'ufs' ? 'UFS の容量 (GB)' : 'SSD の容量 (GB)', [['', '(空き)']].concat([128, 256, 512, 1024, 2048, 4096, 8192].map((x) => [x, String(x)])), p.insert && p.insert.gb, (v) => commit(B().update(board, p.id, { insert: v ? { gb: Number(v) } : null }))));
     if (p.insert && t.accepts !== 'cpu') add(h('button', { type: 'button', class: 'btn', id: 'bd-eject', onclick: () => commit(B().update(board, p.id, { insert: null })) }, '抜く'));
