@@ -24,6 +24,7 @@
     "Mini-ITX(小型)": "Mini-ITX (small)",
     "ノート用基板": "Laptop board",
     "スマホ用基板": "Phone board",
+    "ノート用基板(LPCAMM2)": "Laptop board (LPCAMM2)",
     "空の基板": "Empty board",
     "自由な寸法": "Custom size",
     "CPU ソケット / SoC": "CPU socket / SoC",
