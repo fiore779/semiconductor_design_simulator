@@ -407,6 +407,7 @@ details.more[open] > summary { color: var(--text); }
 #bd-result table { border-collapse: collapse; }
 #bd-result th { text-align: left; padding: 2px 8px 2px 0; vertical-align: top; }
 .bd-actions { margin-top: 8px; }
+#bc-table th, #bc-table td { padding: 2px 8px 2px 0; text-align: left; vertical-align: top; } .bc-diff { background: rgba(255, 210, 63, 0.18); }
 @media (max-width: 1100px) { #boardws { grid-template-columns: minmax(220px, 250px) minmax(200px, 1fr) minmax(240px, 280px); } }
 @media (max-width: 760px) { #boardws { display: flex; flex-direction: column; overflow: auto; } #boardws-center { order: -1; flex: 0 0 auto; overflow: visible; } #bd-svg { height: auto; max-height: 80vh; } #boardws-left { order: 1; } #boardws-left, #boardws-right { overflow: visible; border: none; border-bottom: 1px solid var(--border); } }
 #panel-toggles[hidden] { display: none; }

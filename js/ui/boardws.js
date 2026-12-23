@@ -208,7 +208,7 @@
   }
   function syncButtons() {
     if (!on) return;
-    $('m-undo').disabled = pos <= 0; $('m-redo').disabled = pos >= hist.length - 1; $('m-save').disabled = false; $('m-compare').disabled = true; $('m-export').disabled = false;
+    $('m-undo').disabled = pos <= 0; $('m-redo').disabled = pos >= hist.length - 1; $('m-save').disabled = false; $('m-compare').disabled = false; $('m-export').disabled = false;
     const nm = $('designname'); if (nm) nm.textContent = board.name;
   }
 
@@ -280,6 +280,31 @@
     img.onerror = () => { root.URL.revokeObjectURL(url); notify('✗ 画像を作れませんでした。', 'err'); };
     img.src = url;
   }
+  // 比較: いまの基板と、開いた別の基板ファイル(または保存した直前の状態)を表で並べる
+  function digest(b) {
+    const c = B().check(b); const pf = B().performance(b, deps); const m = c.memory;
+    return { name: b.name, size: `${b.w} × ${b.h} mm`, cpu: c.cpuName || '—', mem: m ? `${m.type}-${m.mts}・${fmt(m.gb, 1)} GB・${m.modules} 個` : '—', bw: m && m.bits ? `${m.bits} bit・${fmt(m.bwGBs, 1)} GB/s` : '—',
+      gpu: c.gpus.join(', ') || '—', power: c.power ? `${fmt(c.power.totalW)} W` : '—', psu: b.psuW ? `${b.psuW} W` : '—', st: pf.ok ? fmt(pf.st) : '—', mt: pf.ok ? fmt(pf.mt) : '—',
+      errors: String(c.errors), warns: String(c.issues.filter((i) => i.level === 'warn').length) };
+  }
+  function openCompare() {
+    const DG = root.SDS.ui.dialogs; const rows = [['名前', 'name'], ['寸法', 'size'], ['CPU / SoC', 'cpu'], ['メモリ', 'mem'], ['メモリの幅と帯域', 'bw'], ['グラフィックボード', 'gpu'], ['電力の合計', 'power'], ['電源の容量', 'psu'], ['ST(推定)', 'st'], ['MT(推定)', 'mt'], ['エラー', 'errors'], ['注意', 'warns']];
+    const out = h('div', { id: 'bc-out' }); const cur = digest(board);
+    const show = (other) => {
+      clear(out);
+      out.appendChild(h('table', { class: 'small', id: 'bc-table' }, h('tr', null, h('th', { text: '' }), h('th', { text: '開いている基板' }), h('th', { text: '比べる基板' })),
+        rows.map((r) => h('tr', null, h('th', { text: r[0] }), h('td', { text: cur[r[1]] }), h('td', { class: other[r[1]] !== cur[r[1]] ? 'bc-diff' : '', text: other[r[1]] })))));
+      out.appendChild(h('p', { class: 'small', text: '違う項目は色が付きます。ST・MT は推定(確度:低)で、エラーのある基板は出ません。' }));
+    };
+    const file = h('input', { type: 'file', id: 'bc-file', accept: '.json,application/json', onchange: (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      f.text().then((t) => { const r = B().parse(t); if (!r.ok) { notify('✗ 開けません: ' + r.error, 'err'); return; } show(digest(r.board)); }, () => notify('✗ ファイルを読めませんでした。', 'err'));
+    } });
+    const prev = pos > 0 ? B().parse(hist[0]).board : null;
+    DG.open('基板の比較', h('div', { style: 'padding:10px 14px' },
+      h('p', { text: '比べる基板のファイル(基板の設計 JSON)を選びます。' }), file, ' ',
+      prev ? h('button', { type: 'button', class: 'btn', id: 'bc-first', onclick: () => show(digest(prev)) }, '編集を始めたときの基板と比べる') : null, out));
+  }
   function openExport() {
     const DG = root.SDS.ui.dialogs;
     DG.open('基板の書き出し', h('div', { style: 'padding:10px 14px' },
@@ -293,6 +318,6 @@
   root.SDS.ui.boardws = {
     enter, leave, toggle, active: () => on, isBoardFile: (t) => B().isBoardFile(t),
     undo: () => step(-1), redo: () => step(1), canUndo: () => pos > 0, canRedo: () => pos < hist.length - 1,
-    save, loadText, openCompare: () => {}, openExport, summaryText, svgText, onLeave: null,
+    save, loadText, openCompare, openExport, summaryText, svgText, onLeave: null,
   };
 })(window);
