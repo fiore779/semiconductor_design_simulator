@@ -56,6 +56,17 @@ test('CAMM2: DDR5 だけ・LPCAMM2 は LPDDR5 / LPDDR5X だけ。1 枚で 128 bi
   assert.strictEqual(B.parse(B.serialize(b)).board.parts.find((p) => p.id === id).type, 'camm2');
 });
 
+test('ノート用(LPCAMM2)のひな形: 7840HS + LPDDR5X-7500 を 1 枚で、エラーなし・128 bit', () => {
+  let b = B.fromTemplate('laptop-camm');
+  assert.ok(BD.templates.some((t) => t.id === 'laptop-camm'));
+  b = put(b, 'cpu', { presetId: 'amd-zen4-7840hs' });
+  b = put(b, 'lpcamm', { type: 'LPDDR5X', mts: 7500, gb: 16 });
+  assert.deepStrictEqual(errors(b), []);
+  const m = B.check(b).memory;
+  assert.strictEqual(m.bits, 128); assert.strictEqual(m.modules, 1);
+  assert.ok(Math.abs(m.bwGBs - 120) < 0.1);
+});
+
 const errors = (b) => B.check(b).issues.filter((i) => i.level === 'error').map((i) => i.text);
 
 test('ひな形はどれも、空の状態で部品がはみ出さず重ならない', () => {
