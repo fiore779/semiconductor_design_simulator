@@ -50,7 +50,7 @@
   // [id, 名前, ソケット, メモリの世代(チップセット側にメモコンがある世代だけ)]
   const chipsets = [
     ['i440bx', 'Intel 440BX', ['Slot 1', 'Socket 370'], ['SDRAM']], ['i815', 'Intel 815', ['Socket 370'], ['SDRAM']],
-    ['i850', 'Intel 850', ['Socket 423', 'Socket 478'], ['RDRAM']], ['i865pe', 'Intel 865PE', ['Socket 478', 'LGA775'], ['DDR']], ['i875p', 'Intel 875P', ['Socket 478'], ['DDR']],
+    ['i850', 'Intel 850', ['Socket 423', 'Socket 478'], ['RDRAM']], ['i865pe', 'Intel 865PE', ['Socket 478'], ['DDR']], ['i875p', 'Intel 875P', ['Socket 478'], ['DDR']],
     ['i855pm', 'Intel 855PM', ['Socket 479'], ['DDR']], ['i945pm', 'Intel 945PM', ['Socket M'], ['DDR2']],
     ['i945p', 'Intel 945P', ['LGA775'], ['DDR2']], ['i965p', 'Intel P965', ['LGA775'], ['DDR2']], ['p35', 'Intel P35', ['LGA775'], ['DDR2', 'DDR3']], ['p45', 'Intel P45', ['LGA775'], ['DDR2', 'DDR3']], ['x48', 'Intel X48', ['LGA775'], ['DDR2', 'DDR3']],
     ['x58', 'Intel X58', ['LGA1366']], ['p55', 'Intel P55', ['LGA1156']],
