@@ -120,6 +120,8 @@
     "基板の書き出し": "Export board",
     "設計(JSON。開くと再現できます)と要約(テキスト)、図の画像(SVG・PNG)を書き出します。": "Export the design (JSON, reopen to restore), a summary (text) and the drawing (SVG, PNG).",
     "図 (SVG)": "Drawing (SVG)",
+    "総合スコアで見る": "View combined score",
+    "基板「${1}」の構成を読み込みました。": "Loaded the configuration of board \"${1}\".",
     "基板の比較": "Compare boards",
     "比べる基板のファイル(基板の設計 JSON)を選びます。": "Choose the board file (design JSON) to compare with.",
     "編集を始めたときの基板と比べる": "Compare with the board as it was when editing started",

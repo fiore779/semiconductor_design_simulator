@@ -67,6 +67,17 @@ test('ノート用(LPCAMM2)のひな形: 7840HS + LPDDR5X-7500 を 1 枚で、�
   assert.ok(Math.abs(m.bwGBs - 120) < 0.1);
 });
 
+test('性能の結果に、総合スコアへ渡す設計とグラフィックボードの id が入る', () => {
+  let b = desktop();
+  let r = B.performance(b, deps);
+  assert.ok(r.design && r.design.presetId === 'amd-zen5-9700x' && r.gpuId === null);
+  assert.ok(r.design.cfg && r.design.cfg.mem && r.design.cfg.mem.type === 'DDR5');
+  b = put(b, 'pcie16', { gpuId: 'nv-rtx3050' });
+  r = B.performance(b, deps);
+  assert.strictEqual(r.gpuId, 'nv-rtx3050');
+  assert.deepStrictEqual(B.check(b).gpuIds, ['nv-rtx3050']);
+});
+
 const errors = (b) => B.check(b).issues.filter((i) => i.level === 'error').map((i) => i.text);
 
 test('ひな形はどれも、空の状態で部品がはみ出さず重ならない', () => {

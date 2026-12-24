@@ -611,6 +611,15 @@
   $('m-gpudesign').addEventListener('click', () => { if (!S.ui.gpuws) return; if (S.ui.boardws) S.ui.boardws.leave(); S.ui.gpuws.toggle(notify); });
   if (S.ui.boardws) S.ui.boardws.onLeave = () => { renderButtons(); };
   $('m-board').addEventListener('click', () => { if (!S.ui.boardws) return; if (S.ui.gpuws) S.ui.gpuws.leave(); S.ui.boardws.toggle(notify); });
+  // 基板画面の「総合スコアで見る」: 基板のメモリ構成を反映した CPU 設計を読み込み、基板のグラフィックボードを dGPU にして総合スコアを開く
+  if (S.ui.boardws) S.ui.boardws.onCombo = (r) => {
+    if (!confirmDiscard()) return;
+    leaveGpu();
+    if (!loadDesign(r.design, 'board')) return;
+    if (S.ui.gpupanel) S.ui.gpupanel.setSlot('dgpu', r.gpuId ? { id: r.gpuId } : null);
+    notify('基板「' + r.name + '」の構成を読み込みました。', 'info');
+    if (S.ui.combopanel) S.ui.combopanel.openCombo({ cpuScores });
+  };
   $('m-combo').addEventListener('click', () => { if (S.ui.combopanel) S.ui.combopanel.openCombo({ cpuScores }); });
   $('m-undo').addEventListener('click', undo);
   $('m-redo').addEventListener('click', redo);

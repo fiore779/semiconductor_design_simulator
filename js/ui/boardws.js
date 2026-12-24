@@ -192,6 +192,7 @@
       box.appendChild(h('p', { class: 'small', text: perf.applied ? '% は、この CPU の基準のメモリ構成との差です。推定(確度:低)。' : perf.reason }));
       if (perf.applied && perf.capped) box.appendChild(h('p', { class: 'small warn-note', text: `メモリは CPU の対応に合わせて ${perf.mts} MT/s で動くとして計算しています。` }));
     } else box.appendChild(h('p', { id: 'bd-perf', class: 'small', text: perf.reason }));
+    if (perf.ok && perf.design && typeof root.SDS.ui.boardws.onCombo === 'function') box.appendChild(h('p', null, h('button', { type: 'button', class: 'btn', id: 'bd-combo', onclick: () => root.SDS.ui.boardws.onCombo({ design: perf.design, gpuId: perf.gpuId, name: board.name }) }, '総合スコアで見る')));
     const mark = { error: '✗', warn: '⚠', info: 'ⓘ' };
     box.appendChild(h('ul', { id: 'bd-issues' }, c.issues.map((i) => h('li', { class: `bd-${i.level}` }, i.id
       ? h('button', { type: 'button', class: 'btn small-btn', onclick: () => { selected = i.id; render(); focusPart(i.id); } }, `${mark[i.level]} ${i.text}`)
@@ -318,6 +319,6 @@
   root.SDS.ui.boardws = {
     enter, leave, toggle, active: () => on, isBoardFile: (t) => B().isBoardFile(t),
     undo: () => step(-1), redo: () => step(1), canUndo: () => pos > 0, canRedo: () => pos < hist.length - 1,
-    save, loadText, openCompare, openExport, summaryText, svgText, onLeave: null,
+    save, loadText, openCompare, openExport, summaryText, svgText, onLeave: null, onCombo: null,
   };
 })(window);

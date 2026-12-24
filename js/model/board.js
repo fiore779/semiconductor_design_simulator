@@ -219,7 +219,7 @@
     }
     const order = { error: 0, warn: 1, info: 2 };
     issues.sort((a, b) => order[a.level] - order[b.level]);
-    return { issues, errors: issues.filter((i) => i.level === 'error').length, memory, power, presetId: preset ? preset.id : null, cpuName: preset ? preset.name : null, gpus: gpus.map((s) => (gpuOf(s.insert.gpuId) || {}).name).filter(Boolean), storageGB: ssd.reduce((a, s) => a + (s.insert.gb || 0), 0) };
+    return { issues, errors: issues.filter((i) => i.level === 'error').length, memory, power, presetId: preset ? preset.id : null, cpuName: preset ? preset.name : null, gpus: gpus.map((s) => (gpuOf(s.insert.gpuId) || {}).name).filter(Boolean), gpuIds: gpus.map((s) => s.insert.gpuId).filter((id) => gpuOf(id)), storageGB: ssd.reduce((a, s) => a + (s.insert.gb || 0), 0) };
   }
 
   // 基板のメモリ構成を CPU の性能に反映する(改良モードの設計に当てはめて評価)。できないときは理由
@@ -232,7 +232,8 @@
     const score = (d) => { const e = EV.evaluate(d, ctx); return { st: e.st && e.st.ok ? e.st.score : null, mt: e.mt && e.mt.ok ? e.mt.score : null }; };
     const stock = score(base);
     const opts = M.optionsOf(p.id);
-    const same = (reason) => ({ ok: true, applied: false, reason, st: stock.st, mt: stock.mt, stock });
+    const gpuId = (c.gpuIds || [])[0] || null;
+    const same = (reason) => ({ ok: true, applied: false, reason, st: stock.st, mt: stock.mt, stock, design: base, gpuId });
     if (!opts) return same('この CPU はメモリ構成を性能に反映できません(標準の値を表示)');
     const o = opts.options.find((x) => x.type === c.memory.type);
     if (!o) return same('このメモリの種類は性能に反映できません(標準の値を表示)');
@@ -243,7 +244,7 @@
     const r = DS.setMemory(base, c.memory.type, mts, false, null, ch);
     if (!r.ok) return same(r.reason);
     const s = score(r.design);
-    return { ok: true, applied: true, mts, capped: mts < c.memory.mts, ch: ch || null, st: s.st, mt: s.mt, stock };
+    return { ok: true, applied: true, mts, capped: mts < c.memory.mts, ch: ch || null, st: s.st, mt: s.mt, stock, design: r.design, gpuId };
   }
 
   function serialize(board) { return JSON.stringify(board, null, 2); }
