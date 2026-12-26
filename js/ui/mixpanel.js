@@ -32,7 +32,7 @@
         h('p', { class: 'small', text: `${MF.DIE_MIN_MM}〜${MF.DIE_MAX_MM} mm。小さくするとき、ブロックがはみ出す大きさにはできません` }),
         m.die ? h('p', { class: 'err pmsg', role: 'alert', text: `✗ ${m.die}` }) : null,
         cb.onFitDie ? h('div', { class: 'btnrow' }, h('button', { type: 'button', class: 'btn', id: 'mx-fit', disabled: !die.blocks.length, title: die.blocks.length ? '配置済みブロックの外接矩形(0.1 mm 単位で切り上げ。下限 1 mm)にダイ寸法を合わせる' : 'ブロックがありません', onclick: () => cb.onFitDie() }, '中身に合わせて最小ダイ')) : null,
-        die.widthMm * die.heightMm > RETICLE_MM2 + 1e-9 ? h('p', { class: 'small warn-note', role: 'note', text: `⚠ ダイ面積 ${Math.round(die.widthMm * die.heightMm)} mm² は単一ダイの露光上限(約 ${RETICLE_MM2} mm²。出典未取得で要確認)を超えています。チップレット分割は未対応です` }) : null));
+        die.widthMm * die.heightMm > RETICLE_MM2 + 1e-9 ? h('p', { class: 'small warn-note', role: 'note', text: `⚠ ダイ面積 ${Math.round(die.widthMm * die.heightMm)} mm² は単一ダイの露光上限(約 ${RETICLE_MM2} mm²。26×33 mm。WikiChip・二次。High-NA EUV では半分)を超えています。チップレット分割は未対応です` }) : null));
     }
     el.appendChild(h('p', { class: 'small' }, 'プロセス: ', h('b', { text: node ? node.name : (nodeId || '未指定') }), '(変更はできません。部品のプロセスが違うと「移植」になります)'));
 

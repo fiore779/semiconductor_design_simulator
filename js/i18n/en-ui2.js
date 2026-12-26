@@ -90,7 +90,7 @@
     '面積が未取得の部品 ${1} 個は含みません': '${1} part(s) with no obtained area are not included', 'うち移植 ${1} 個は換算値(目安)': 'Of these, ${1} ported part(s) use scaled values (approximate)',
     '混合設計': 'Mixed design', 'ダイの幅(mm)': 'Die width (mm)', 'ダイの高さ(mm)': 'Die height (mm)', 'ダイ寸法': 'Die size', '${1}〜${2} mm。小さくするとき、ブロックがはみ出す大きさにはできません': '${1}–${2} mm. When shrinking, you cannot make it smaller than the blocks need',
     '配置済みブロックの外接矩形(0.1 mm 単位で切り上げ。下限 1 mm)にダイ寸法を合わせる': 'Fit the die size to the bounding box of the placed blocks (rounded up to 0.1 mm; minimum 1 mm)', 'ブロックがありません': 'No blocks',
-    '中身に合わせて最小ダイ': 'Minimum die to fit contents', '⚠ ダイ面積 ${1} mm² は単一ダイの露光上限(約 ${2} mm²。出典未取得で要確認)を超えています。チップレット分割は未対応です': '⚠ The die area ${1} mm² exceeds the single-die reticle limit (about ${2} mm²; source not obtained, needs checking). Chiplet splitting is not supported',
+    '中身に合わせて最小ダイ': 'Minimum die to fit contents', '⚠ ダイ面積 ${1} mm² は単一ダイの露光上限(約 ${2} mm²。26×33 mm。WikiChip・二次。High-NA EUV では半分)を超えています。チップレット分割は未対応です': '⚠ The die area ${1} mm² exceeds the single-die reticle limit (about ${2} mm²; 26×33 mm; WikiChip, secondary; half of that with High-NA EUV). Chiplet splitting is not supported',
     'プロセス: ': 'Process: ', '未指定': 'Unspecified', '(変更はできません。部品のプロセスが違うと「移植」になります)': '(cannot be changed; a part on a different process becomes a "port")', '部品(${1} 件)': 'Parts (${1})',
     'まだ部品がありません。上の「部品ライブラリ」から追加してください。': 'No parts yet. Add them from the "Parts library" above.', '出所: ${1} / 面積: ${2}': 'Source: ${1} / Area: ${2}', '移植: ${1}${2}': 'Ported: ${1}${2}',
     '縦横比の入力・I/O 外周の制約は未実装です。歩留まりは指定したダイ面積で決まります': 'Aspect-ratio input and I/O perimeter constraints are not implemented. Yield is determined by the specified die area',
