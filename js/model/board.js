@@ -198,7 +198,8 @@
         if (gpus.length > 1 && need > lane.lanes) add('warn', `グラフィックボードが ${gpus.length} 枚あります。CPU の PCIe レーンは ${lane.lanes} 本なので、x16 を ${gpus.length} 枚は取れず、レーンが分割されます`);
         else if (gpus.length === 1 && lane.lanes < 16) add('warn', `CPU 直結の PCIe レーンは ${lane.lanes} 本なので、x16 のグラフィックボードの全幅は取れません`);
       }
-      add('info', `CPU の PCIe は最大 ${lane.lanes} レーン(PCIe ${lane.rev}${lane.conf ? `。分け方: ${lane.conf.join(' / ')}` : ''}。Intel 公式[公表]。チップセット側のレーンは含みません)`);
+      if (lane.conf) add('info', `CPU の PCIe は最大 ${lane.lanes} レーン(PCIe ${lane.rev}。分け方: ${lane.conf.join(' / ')}。${lane.src} 公式[公表]。チップセット側のレーンは含みません)`);
+      else add('info', `CPU の PCIe は最大 ${lane.lanes} レーン(PCIe ${lane.rev}。${lane.src} 公式[公表]。チップセット側のレーンは含みません)`);
     }
 
     const power = powerOf(board);

@@ -96,7 +96,11 @@
   const slotKinds = ['dimm', 'sodimm', 'camm2', 'lpcamm'];
   // CPU の PCIe レーン数 [公表](Intel の製品仕様ページ「Max # of PCI Express Lanes」「PCI Express Configurations」。2026-12-27 に各 SKU のページを開いて取得)。
   // 取得できたものだけ。AMD は製品ページの仕様表を取得できず未取得(未取得の CPU ではレーンの確認をしない)。ノート用・スマホ用は未取得。
+  // AMD は製品ページの「Native PCIe Lanes (Total/Usable)」の Usable(チップセットへのリンクを除いた、CPU から使える本数)。2026-12-27 に amd.com の各製品ページの該当行を検索結果の抜粋で確認(ページ本体はブラウザで仕様表が出ず直接は読めていない)
   const cfgS = ['1x16+4', '2x8+4'];
+  const amd = (lanes, rev, total, url, conf) => ({ lanes, rev, conf: conf || null, src: 'AMD', total, url });
+  // AM5 の分け方は AMD の「ソケット AM5 チップセット」ページ(amd.com/ja/products/processors/chipsets/am5.html)の表: GPU 1x16 または 2x8、NVMe 1x4(B840 だけ GPU は 1x16 のみ。チップセット次第)
+  const am5 = ['1x16+4', '2x8+4'];
   const cpuPcie = {
     'intel-adl-12900k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134599 }, 'intel-adl-12700k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134594 },
     'intel-adl-12600k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134589 }, 'intel-adl-12100': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134584 },
@@ -105,7 +109,13 @@
     'intel-rpl-14700k': { lanes: 20, rev: '5.0 / 4.0', conf: null, sku: 236783 }, 'intel-rpl-14600k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 236799 },
     'intel-arl-285k': { lanes: 24, rev: '5.0 / 4.0', conf: ['1x16+2x4', '2x8+2x4', '1x8+4x4'], sku: 241060 }, 'intel-arl-265k': { lanes: 24, rev: '5.0 / 4.0', conf: ['1x16+2x4', '2x8+2x4', '1x8+4x4'], sku: 241063 },
     'intel-ptl-u5-325': { lanes: 12, rev: '5.0 / 4.0', conf: null, sku: 245720 },
+    'amd-zen5-9700x': amd(24, '5.0', 28, 'ryzen/9000-series/amd-ryzen-7-9700x', am5), 'amd-zen5-9800x3d': amd(24, '5.0', 28, 'ryzen/9000-series/amd-ryzen-7-9800x3d', am5),
+    'amd-zen5-9950x': amd(24, '5.0', 28, 'ryzen/9000-series/amd-ryzen-9-9950x', am5), 'amd-zen5-9950x3d': amd(24, '5.0', 28, 'ryzen/9000-series/amd-ryzen-9-9950x3d', am5),
+    'amd-zen4-7800x3d': amd(24, '5.0', 28, 'ryzen/7000-series/amd-ryzen-7-7800x3d', am5), 'amd-zen4-7950x': amd(24, '5.0', 28, 'ryzen/7000-series/amd-ryzen-9-7950x', am5), 'amd-zen4-7950x3d': amd(24, '5.0', 28, 'ryzen/7000-series/amd-ryzen-9-7950x3d', am5),
+    'amd-zen3-5800x3d': amd(20, '4.0', 24, 'ryzen/5000-series/amd-ryzen-7-5800x3d'),
+    'amd-zen4-8700g': amd(16, '4.0', 20, 'ryzen/8000-series/amd-ryzen-7-8700g'), 'amd-zen4-8500g': amd(10, '4.0', 14, 'ryzen/8000-series/amd-ryzen-5-8500g'),
   };
+  Object.keys(cpuPcie).forEach((k) => { if (!cpuPcie[k].src) cpuPcie[k].src = 'Intel'; });
   const data = { cpuPcie, slotKinds, forms, parts, chipsets, sockets, templates, slotGens, lpGens, speeds };
   root.SDS_DATA = root.SDS_DATA || {}; root.SDS_DATA.boards = data;
   if (typeof module !== 'undefined' && module.exports) module.exports = data;
