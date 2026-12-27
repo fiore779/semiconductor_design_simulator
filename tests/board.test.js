@@ -177,3 +177,16 @@ test('直付け・PoP の初期の種類は CPU の対応するもの', () => {
   let s = put(B.fromTemplate('phone'), 'cpu', { presetId: 'qc-8elite' });
   assert.strictEqual(B.memChoices(s, find(s, 'pop'))[0], 'LPDDR5X');
 });
+
+test('PCIe レーン: 公式のレーン数がある CPU だけ表示し、x16 の 2 枚は超過を警告する', () => {
+  let b = desktop();
+  assert.ok(!B.check(b).issues.some((i) => /PCIe は最大/.test(i.text)), 'AMD は未取得なので出さない');
+  b = put(b, 'cpu', { presetId: 'intel-rpl-14900k' });
+  let c = B.check(b);
+  assert.ok(c.issues.some((i) => i.level === 'info' && /最大 20 レーン/.test(i.text)));
+  assert.ok(!c.issues.some((i) => /レーンが分割/.test(i.text)));
+  b = B.addPart(b, 'pcie16').board; b = put(b, 'pcie16', { gpuId: 'nv-rtx3050' }, 0); b = put(b, 'pcie16', { gpuId: 'nv-rtx3050' }, 1);
+  c = B.check(b);
+  assert.ok(c.issues.some((i) => i.level === 'warn' && /2 枚/.test(i.text) && /20 本/.test(i.text)));
+  const x = BD.cpuPcie; Object.keys(x).forEach((k) => { assert.ok(D.presets.some((p) => p.id === k), k); assert.ok(x[k].lanes > 0 && x[k].sku > 0); });
+});

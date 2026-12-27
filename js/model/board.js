@@ -190,6 +190,17 @@
     if ((board.form === 'phone' || board.form === 'laptop') && !has('battery')) add('warn', 'バッテリー端子がありません');
     if (!ssd.length) add('info', 'ストレージ(SSD / UFS)がありません');
 
+    // PCIe レーン(公式のレーン数が取れている CPU だけ)。レーン数は CPU 直結の本数で、チップセット側のレーンは含まない
+    const lane = cpu && data().cpuPcie[cpu.insert.presetId];
+    if (lane) {
+      if (gpus.length) {
+        const need = gpus.length * 16;
+        if (gpus.length > 1 && need > lane.lanes) add('warn', `グラフィックボードが ${gpus.length} 枚あります。CPU の PCIe レーンは ${lane.lanes} 本なので、x16 を ${gpus.length} 枚は取れず、レーンが分割されます`);
+        else if (gpus.length === 1 && lane.lanes < 16) add('warn', `CPU 直結の PCIe レーンは ${lane.lanes} 本なので、x16 のグラフィックボードの全幅は取れません`);
+      }
+      add('info', `CPU の PCIe は最大 ${lane.lanes} レーン(PCIe ${lane.rev}${lane.conf ? `。分け方: ${lane.conf.join(' / ')}` : ''}。Intel 公式[公表]。チップセット側のレーンは含みません)`);
+    }
+
     const power = powerOf(board);
     if (power && board.psuW) {
       if (power.totalW > board.psuW) add('warn', `電源が足りない可能性があります(CPU とグラフィックボードで ${power.totalW} W、電源は ${board.psuW} W)`);

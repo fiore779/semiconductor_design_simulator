@@ -94,7 +94,19 @@
 
   // 形を切り替えられるメモリスロット。CAMM2 は DDR5、LPCAMM2 は LPDDR5 / LPDDR5X(形は同じで端子が違い、互換はない)。どちらも 1 枚で 128 bit
   const slotKinds = ['dimm', 'sodimm', 'camm2', 'lpcamm'];
-  const data = { slotKinds, forms, parts, chipsets, sockets, templates, slotGens, lpGens, speeds };
+  // CPU の PCIe レーン数 [公表](Intel の製品仕様ページ「Max # of PCI Express Lanes」「PCI Express Configurations」。2026-12-27 に各 SKU のページを開いて取得)。
+  // 取得できたものだけ。AMD は製品ページの仕様表を取得できず未取得(未取得の CPU ではレーンの確認をしない)。ノート用・スマホ用は未取得。
+  const cfgS = ['1x16+4', '2x8+4'];
+  const cpuPcie = {
+    'intel-adl-12900k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134599 }, 'intel-adl-12700k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134594 },
+    'intel-adl-12600k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134589 }, 'intel-adl-12100': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134584 },
+    'intel-rpl-13900k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 230496 }, 'intel-rpl-13700k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 230500 },
+    'intel-rpl-13600k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 230493 }, 'intel-rpl-14900k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 236773 },
+    'intel-rpl-14700k': { lanes: 20, rev: '5.0 / 4.0', conf: null, sku: 236783 }, 'intel-rpl-14600k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 236799 },
+    'intel-arl-285k': { lanes: 24, rev: '5.0 / 4.0', conf: ['1x16+2x4', '2x8+2x4', '1x8+4x4'], sku: 241060 }, 'intel-arl-265k': { lanes: 24, rev: '5.0 / 4.0', conf: ['1x16+2x4', '2x8+2x4', '1x8+4x4'], sku: 241063 },
+    'intel-ptl-u5-325': { lanes: 12, rev: '5.0 / 4.0', conf: null, sku: 245720 },
+  };
+  const data = { cpuPcie, slotKinds, forms, parts, chipsets, sockets, templates, slotGens, lpGens, speeds };
   root.SDS_DATA = root.SDS_DATA || {}; root.SDS_DATA.boards = data;
   if (typeof module !== 'undefined' && module.exports) module.exports = data;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -146,6 +146,10 @@
     "電力の合計": "Total power",
     "${1} W(CPU ${2} W・GPU ${3} W)": "${1} W (CPU ${2} W, GPU ${3} W)",
     "CPU のピーク電力は未取得のため、TDP で計算しています。": "The CPU peak power is not available, so TDP is used.",
+    "グラフィックボードが ${1} 枚あります。CPU の PCIe レーンは ${2} 本なので、x16 を ${1} 枚は取れず、レーンが分割されます": "There are ${1} graphics cards. The CPU has ${2} PCIe lanes, so ${1} x16 links are not possible and lanes are split",
+    "CPU 直結の PCIe レーンは ${1} 本なので、x16 のグラフィックボードの全幅は取れません": "The CPU has only ${1} direct PCIe lanes, so a graphics card cannot get its full x16 width",
+    "CPU の PCIe は最大 ${1} レーン(PCIe ${2}。Intel 公式[公表]。チップセット側のレーンは含みません)": "The CPU supports up to ${1} PCIe lanes (PCIe ${2}; Intel official [published]; chipset lanes not included)",
+    "CPU の PCIe は最大 ${1} レーン(PCIe ${2}。分け方: ${3}。Intel 公式[公表]。チップセット側のレーンは含みません)": "The CPU supports up to ${1} PCIe lanes (PCIe ${2}; splits: ${3}; Intel official [published]; chipset lanes not included)",
     "電源が足りない可能性があります(CPU とグラフィックボードで ${1} W、電源は ${2} W)": "The power supply may be too small (CPU and graphics card draw ${1} W; supply is ${2} W)",
     "CPU とグラフィックボードの電力は ${1} W です(電源 ${2} W。メモリ・ストレージ・ファンなどは含みません)": "CPU and graphics card draw ${1} W (supply ${2} W; memory, storage, fans and so on are not included)"
   });
