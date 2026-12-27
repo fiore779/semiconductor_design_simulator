@@ -101,6 +101,8 @@
   const amd = (lanes, rev, total, url, conf) => ({ lanes, rev, conf: conf || null, src: 'AMD', total, url });
   // AM5 の分け方は AMD の「ソケット AM5 チップセット」ページ(amd.com/ja/products/processors/chipsets/am5.html)の表: GPU 1x16 または 2x8、NVMe 1x4(B840 だけ GPU は 1x16 のみ。チップセット次第)
   const am5 = ['1x16+4', '2x8+4'];
+  // AM4 は AMD の「ソケット AM4 チップセット」ページ(amd.com/ja/products/processors/chipsets/am4.html)の「ダイレクト プロセッサ PCIe」: グラフィックス 1x16 または 2x8(下位チップセットは 1x16 のみ)、NVMe 1x4
+  const am4 = ['1x16+4', '2x8+4'];
   const cpuPcie = {
     'intel-adl-12900k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134599 }, 'intel-adl-12700k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134594 },
     'intel-adl-12600k': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134589 }, 'intel-adl-12100': { lanes: 20, rev: '5.0 / 4.0', conf: cfgS, sku: 134584 },
@@ -112,7 +114,7 @@
     'amd-zen5-9700x': amd(24, '5.0', 28, 'ryzen/9000-series/amd-ryzen-7-9700x', am5), 'amd-zen5-9800x3d': amd(24, '5.0', 28, 'ryzen/9000-series/amd-ryzen-7-9800x3d', am5),
     'amd-zen5-9950x': amd(24, '5.0', 28, 'ryzen/9000-series/amd-ryzen-9-9950x', am5), 'amd-zen5-9950x3d': amd(24, '5.0', 28, 'ryzen/9000-series/amd-ryzen-9-9950x3d', am5),
     'amd-zen4-7800x3d': amd(24, '5.0', 28, 'ryzen/7000-series/amd-ryzen-7-7800x3d', am5), 'amd-zen4-7950x': amd(24, '5.0', 28, 'ryzen/7000-series/amd-ryzen-9-7950x', am5), 'amd-zen4-7950x3d': amd(24, '5.0', 28, 'ryzen/7000-series/amd-ryzen-9-7950x3d', am5),
-    'amd-zen3-5800x3d': amd(20, '4.0', 24, 'ryzen/5000-series/amd-ryzen-7-5800x3d'),
+    'amd-zen3-5800x3d': amd(20, '4.0', 24, 'ryzen/5000-series/amd-ryzen-7-5800x3d', am4),
     'amd-zen4-8700g': amd(16, '4.0', 20, 'ryzen/8000-series/amd-ryzen-7-8700g'), 'amd-zen4-8500g': amd(10, '4.0', 14, 'ryzen/8000-series/amd-ryzen-5-8500g'),
   };
   Object.keys(cpuPcie).forEach((k) => { if (!cpuPcie[k].src) cpuPcie[k].src = 'Intel'; });
