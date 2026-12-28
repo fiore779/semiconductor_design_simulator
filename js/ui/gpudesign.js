@@ -166,12 +166,14 @@
     // カードの 3D 表示。canvas は作り直さず(WebGL の文脈を増やさない)、中身だけ差し替える
     let card3d = null; let coolerOn = true; const card3dBox = h('div', { id: 'gd-card3d' });
     const coolerChk = h('input', { type: 'checkbox', id: 'gd-cooler3d', checked: 'checked', onchange: (e) => { coolerOn = e.target.checked; render(); } });
-    const card3dWrap = h('div', { id: 'gd-3dwrap', hidden: 'hidden' }, h('h4', { text: 'カードの 3D 表示' }), h('label', { class: 'gd-check' }, coolerChk, ' 冷却器を表示'), card3dBox, h('p', { class: 'small', text: 'ドラッグで回転、ホイール・ピンチで拡大縮小。形と高さは模式です。' }));
-    function renderCard3d(lay) {
+    const card3dPre = h('p', { class: 'small', id: 'gd-3dpre' });
+    const card3dWrap = h('div', { id: 'gd-3dwrap', hidden: 'hidden' }, h('h4', { text: 'カードの 3D 表示' }), card3dPre, h('label', { class: 'gd-check' }, coolerChk, ' 冷却器を表示'), card3dBox, h('p', { class: 'small', text: 'ドラッグで回転、ホイール・ピンチで拡大縮小。形と高さは模式です。' }));
+    function renderCard3d(lay, bd, preview) {
       card3dWrap.hidden = !lay; if (!lay) return;
+      card3dPre.textContent = preview ? `プレビュー: ${preview}。「設計を作る」を押すと、この設計のカードを表示します。` : '';
       if (!card3d) card3d = root.SDS.render.box3d.create(card3dBox, {});
       if (!card3d) { card3dWrap.hidden = true; return; }
-      card3d.setScene(root.SDS.render.scene3d.cardScene(lay, board.cooler, { cooler: coolerOn }), `${Math.round(lay.widthMm)}x${board.cooler.slots}`, 'グラフィックカードの 3D 表示(模式図)', null);
+      card3d.setScene(root.SDS.render.scene3d.cardScene(lay, bd.cooler, { cooler: coolerOn }), `${Math.round(lay.widthMm)}x${bd.cooler.slots}`, 'グラフィックカードの 3D 表示(模式図)', null);
     }
     const out = h('div', { id: 'gd-out', role: 'status', 'aria-live': 'polite' }); const dieBox = h('div', { id: 'gd-die' }); const cardBox = h('div', { id: 'gd-card', class: 'small', role: 'region', 'aria-label': 'ブロック詳細', 'aria-live': 'polite' }); const histBox = h('div', { id: 'gd-hist' });
     function renderCard(ev, fpn) {
@@ -190,7 +192,7 @@
       while (out.firstChild) out.removeChild(out.firstChild); while (dieBox.firstChild) dieBox.removeChild(dieBox.firstChild);
       while (kpi.firstChild) kpi.removeChild(kpi.firstChild); while (boardView.firstChild) boardView.removeChild(boardView.firstChild);
       card3dWrap.hidden = true;
-      if (!design) { out.appendChild(h('p', { class: 'note', text: '左の「設計を始める」でモードとベースを選び、「設計を作る」を押してください。' })); params.style.display = 'none'; derived.textContent = ''; unlockB.style.display = useB.style.display = saveB.style.display = 'none'; nameRow.style.display = 'none'; thermalIn.style.display = 'none'; renderBoard(null); renderCard(null, null); renderHistory(); emit(); return; }
+      if (!design) { out.appendChild(h('p', { class: 'note', text: '左の「設計を始める」でモードとベースを選び、「設計を作る」を押してください。' })); renderPreview(); params.style.display = 'none'; derived.textContent = ''; unlockB.style.display = useB.style.display = saveB.style.display = 'none'; nameRow.style.display = 'none'; thermalIn.style.display = 'none'; renderBoard(null); renderCard(null, null); renderHistory(); emit(); return; }
       params.style.display = ''; nameRow.style.display = ''; useB.style.display = saveB.style.display = ''; thermalIn.style.display = '';
       const locked = !!(design.locks && design.locks.params); unlockB.style.display = locked ? '' : 'none';
       FLD.forEach(([k]) => { inputs[k].value = k === 'rateGbps' ? String(+design[k].toFixed(4)) : design[k]; inputs[k].disabled = locked; });
@@ -238,12 +240,22 @@
       dieBox.appendChild(h('p', { class: 'small', text: fpn.note + `。${fpn.groupName} ${fpn.groups}・メモリ ${fpn.memCtrl} ブロック` }));
       renderBoard(ev); renderBoardView(fpn); renderCard(ev, fpn); renderHistory(); emit();
     }
+    // 設計を作る前: 左で選んでいる GPU を再現したカードを出す(設計・履歴には入れない)
+    function renderPreview() {
+      const r = GD.create({ mode: 'reproduce', base: selBase.value, a: selA.value, b: selB.value, uarch: selU.value, cls: 'dgpu' }, all);
+      if (!r.ok || r.design.cls === 'igpu') { renderCard3d(null); return; }
+      const d = r.design; const ev = GD.evaluate(d, all); const bd = GB.defaultBoard(d, ev, D);
+      if (!bd.vrm || !bd.cooler) Object.assign(bd, root.SDS.model.gpucard.defaults(d, ev, bd, D));
+      const fpn = GD.floorplan(d, ev.area ? ev.area.areaMm2 : ev.baseArea ? ev.baseArea.areaMm2 : null);
+      renderCard3d(root.SDS.model.gpucard.layout(bd, d, { w: fpn.widthMm, h: fpn.heightMm }), bd, d.name);
+    }
+    selBase.addEventListener('change', () => { if (!design) renderPreview(); });
     function renderBoardView(fpn) {
       if (!design || design.cls === 'igpu' || !board || !board.vrm || !board.cooler) { renderCard3d(null); return; }
       const lay = root.SDS.model.gpucard.layout(board, design, { w: fpn.widthMm, h: fpn.heightMm });
       boardView.appendChild(h('h4', { text: `ボードの模式図(基板 約 ${fmt(lay.widthMm, 0)} × ${fmt(lay.heightMm, 0)} mm)` }));
       boardView.appendChild(boardSvg(lay, { width: o.dieWidth || 520 }));
-      renderCard3d(lay);
+      renderCard3d(lay, board, null);
       boardView.appendChild(h('p', { class: 'small', text: lay.note + (lay.overflow.mem || lay.overflow.vrm ? `。載り切らないもの: メモリ ${lay.overflow.mem}・電源ステージ ${lay.overflow.vrm}(基板が小さい)` : '') }));
     }
     // ブロックを選んだだけのときはダイの図の強調と詳細カードだけ更新する(評価のやり直しをしない)
@@ -276,7 +288,7 @@
     const e = d.els;
     DG.open('GPU 設計', h('div', { class: 'gpudesign-dialog', style: 'padding:10px 14px;overflow:auto' },
       h('p', { class: 'note', text: 'GPU を CPU と同じ 4 つのモードで設計します(dGPU はボードのメモリ・電源・PCIe まで)。メイン画面の「GPU 画面」では、ダイの表示・ブロックの詳細・履歴・書き出しも使えます。' }),
-      e.createBar, e.msg, e.nameRow, e.params, e.derived, e.actions, e.kpi, e.out, h('h4', { text: 'ボード' }), e.boardCtl, e.boardOut, h('h4', { text: '熱の条件' }), e.thermalIn, e.dieBox, e.boardView, e.card3dWrap, e.cardBox, h('h4', { text: '保存した設計の比較' }), e.savedBox));
+      e.createBar, e.msg, e.nameRow, e.params, e.derived, e.actions, e.kpi, e.out, h('h4', { text: 'ボード' }), e.boardCtl, e.boardOut, h('h4', { text: '熱の条件' }), e.thermalIn, e.card3dWrap, e.dieBox, e.boardView, e.cardBox, h('h4', { text: '保存した設計の比較' }), e.savedBox));
   }
   root.SDS.ui.gpudesign = { openGpuDesign, createDesigner, dieSvg };
 })(window);

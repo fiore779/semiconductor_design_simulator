@@ -20,7 +20,7 @@
         sec('3. ボード全体(dGPU。メモリ・電源・PCIe・電源回路・冷却器)', true, e.boardCtl),
         sec('4. 熱の条件', false, e.thermalIn),
         h('p', { class: 'note small', text: 'ダイの図は写真ではなく概念図です。スコア・電力・面積は推定です(設計書 2026-11-25〜12-01)。' })),
-      h('section', { id: 'gpuws-center', 'aria-label': 'ダイの模式図' }, e.kpi, e.dieBox, e.boardView, e.card3dWrap, e.cardBox),
+      h('section', { id: 'gpuws-center', 'aria-label': 'ダイの模式図' }, e.kpi, e.card3dWrap, e.dieBox, e.boardView, e.cardBox),
       h('aside', { id: 'gpuws-right', 'aria-label': '評価' }, h('h3', { text: '評価' }), e.out, e.boardOut),
       h('footer', { id: 'gpuws-bottom' }, h('section', { 'aria-label': '履歴' }, h('h4', { text: '履歴' }), e.histBox), h('section', { 'aria-label': '保存した設計の比較', id: 'gpuws-saved' }, h('h4', { text: '保存した設計の比較' }), e.savedBox)));
     const app = $('app'); const wa = $('workarea'); app.insertBefore(ws, wa.nextSibling);

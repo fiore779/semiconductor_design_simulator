@@ -156,6 +156,7 @@
     "基板の 3D 表示(模式図)": "3D view of the board (schematic)",
     "✗ WebGL が使えないので 3D 表示はできません。": "✗ 3D view is unavailable because WebGL cannot be used.",
     "カードの 3D 表示": "3D view of the card",
+    "プレビュー: ${1}。「設計を作る」を押すと、この設計のカードを表示します。": "Preview: ${1}. Press \"Create design\" to show the card for your design.",
     "冷却器を表示": "Show cooler",
     "ドラッグで回転、ホイール・ピンチで拡大縮小。形と高さは模式です。": "Drag to rotate, wheel or pinch to zoom. Shapes and heights are schematic.",
     "グラフィックカードの 3D 表示(模式図)": "3D view of the graphics card (schematic)",
