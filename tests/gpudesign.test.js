@@ -216,3 +216,10 @@ test('ダイショットの配置(Navi 48): RX 9070 XT・9070・9070 GRE。GRE �
     f.blocks.filter((b) => b.kind === 'unit').forEach((u) => { const g = f.blocks.find((b) => b.id === u.parent); assert.ok(u.x >= g.x - eps && u.y >= g.y - eps && u.x + u.w <= g.x + g.w + eps && u.y + u.h <= g.y + g.h + eps, u.id); });
   });
 });
+
+test('ダイショットの配置(GB202): RTX 5090。SM 192(有効 170)・PHY 16', () => {
+  const eps = 1e-6; const d = GD.create({ mode: 'reproduce', base: 'nv-rtx5090' }, all).design; const f = GD.floorplan(d, 750);
+  assert.ok(f.photo); assert.strictEqual(f.groups, 12); assert.strictEqual(f.blocks.filter((b) => b.kind === 'unit').length, 192); assert.strictEqual(f.blocks.filter((b) => b.kind === 'mem').length, 16);
+  f.blocks.forEach((b) => assert.ok(b.x >= -eps && b.y >= -eps && b.x + b.w <= f.widthMm + eps && b.y + b.h <= f.heightMm + eps && b.w > 0 && b.h > 0, b.id));
+  const top = f.blocks.filter((b) => b.kind !== 'unit'); top.forEach((a, i) => top.slice(i + 1).forEach((b) => assert.ok(a.x + a.w <= b.x + eps || b.x + b.w <= a.x + eps || a.y + a.h <= b.y + eps || b.y + b.h <= a.y + eps, a.id + ' ' + b.id)));
+});

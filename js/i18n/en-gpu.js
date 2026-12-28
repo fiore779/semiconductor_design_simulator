@@ -71,6 +71,10 @@
     'iGPU のメモリ帯域は CPU と共有です。ここでは理論値で、GPU が実際に使える分は小さくなります(その差は iGPU の u に含まれます)。': 'The iGPU shares its memory bandwidth with the CPU. The value here is theoretical; what the GPU can actually use is smaller (that gap is absorbed in the iGPU u).'
   });
   root.I18N.add({
+    "Kurnal Insights の GB202 ダイショット注釈": "the Kurnal Insights GB202 die shot annotations",
+    "NVDEC(第 6 世代)${1}": "NVDEC (6th gen) ${1}",
+    "PCIe バッファ": "PCIe buffer",
+    "表示の制御": "Display control",
     "Kurnal Insights の AD103 ダイショット注釈": "the Kurnal Insights AD103 die shot annotations",
     "Kurnal Insights の AD102 ダイショット注釈": "the Kurnal Insights AD102 die shot annotations",
     "64bit 分のメモリコントローラ(注釈の表記)": "64-bit memory controller (as annotated)",
