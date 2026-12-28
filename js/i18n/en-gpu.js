@@ -150,4 +150,16 @@
     "Unslice(全体で共有する回路)": "Unslice (shared by the whole GPU)",
     "Unslice とインターコネクト": "Unslice and interconnect"
   });
+  root.I18N.add({
+    "寸法 18.71 × 12.06 mm は、ダイ写真から測った非公式の値です(約 232.5 mm²)。": "The 18.71 × 12.06 mm size is an unofficial value measured from die photos (about 232.5 mm²).",
+    "寸法 20.36 × 15.11 mm は、GPU を含む IO ダイの面積 307.6 mm² と画像の縦横比からの推定です(公開の実測 19.18 × 16.02 mm とは縦横比が合いません)。": "The 20.36 × 15.11 mm size is estimated from the 307.6 mm² area of the IO die containing the GPU and the image aspect ratio (the aspect ratio does not match the published measurement of 19.18 × 16.02 mm).",
+    "Nemez の Strix Point 注釈画像": "Nemez's annotated Strix Point image",
+    "Nemez の Strix Halo IO ダイ注釈画像": "Nemez's annotated Strix Halo IO die image",
+    "RB+・ラスタライザ": "RB+ and rasterizer",
+    "CPU(Zen 5 と L3 16MB)": "CPU (Zen 5 and 16 MB L3)",
+    "CPU(Zen 5c と L3 8MB)": "CPU (Zen 5c and 8 MB L3)",
+    "表示エンジン": "Display engine",
+    "PCIe 4.0 の PHY": "PCIe 4.0 PHY",
+    "CPU ダイ(CCD)との接続": "Link to the CPU dies (CCD)"
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

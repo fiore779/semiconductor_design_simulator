@@ -279,3 +279,15 @@ test('ダイの配置: Arc Graphics(Meteor Lake)・Arc 140V(Lunar Lake)。140T �
   });
   assert.ok(!GD.floorplan(GD.create({ mode: 'reproduce', base: 'intel-arc140t' }, all).design, null).photo);
 });
+
+test('ダイの配置: Strix Point(880M・890M)・Strix Halo(8050S・8060S)', () => {
+  const eps = 1e-6;
+  [['amd-880m', 16, 1, 4], ['amd-890m', 16, 1, 4], ['amd-8050s', 40, 2, 8], ['amd-8060s', 40, 2, 8]].forEach(([id, units, groups, ch]) => {
+    const d = GD.create({ mode: 'reproduce', base: id }, all).design; const f = GD.floorplan(d, null);
+    assert.ok(f.photo && !f.estimate, id); assert.strictEqual(f.groups, groups, id); assert.strictEqual(f.memCtrl, ch, id);
+    assert.strictEqual(f.blocks.filter((b) => b.kind === 'unit').length, units, id);
+    f.blocks.forEach((b) => assert.ok(b.x >= -eps && b.y >= -eps && b.x + b.w <= f.widthMm + eps && b.y + b.h <= f.heightMm + eps && b.w > 0 && b.h > 0, id + ' ' + b.id));
+    const top = f.blocks.filter((b) => b.kind !== 'unit'); top.forEach((a, i) => top.slice(i + 1).forEach((b) => assert.ok(a.x + a.w <= b.x + eps || b.x + b.w <= a.x + eps || a.y + a.h <= b.y + eps || b.y + b.h <= a.y + eps, id + ' ' + a.id + ' ' + b.id)));
+    f.blocks.filter((b) => b.kind === 'unit').forEach((u) => { const g = f.blocks.find((b) => b.id === u.parent); assert.ok(u.x >= g.x - eps && u.y >= g.y - eps && u.x + u.w <= g.x + g.w + eps && u.y + u.h <= g.y + g.h + eps, id + ' ' + u.id); });
+  });
+});

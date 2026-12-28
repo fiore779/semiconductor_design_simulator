@@ -25,6 +25,9 @@
 // Meteor Lake の GPU タイル(Arc Graphics)・Lunar Lake の GPU 部分(Arc 140V): Nemez の注釈画像 https://nemez.net/die/
 //   (CPU/MeteorLake/MTL_GraphicsTile_annotated.webp・CPU/LunarLake/LNL_Compute_Tile_Annotated.webp。2026-12-28 参照)。
 //   寸法はダイ写真の非公式な実測値(MTL GPU タイル 10.22×4.33 mm = WCCFtech の記事、LNL コンピュートタイル 16.27×8.58 mm = Reddit r/hardware の投稿)[推定]。位置は目測 [推定]。
+// Strix Point(Radeon 880M・890M)・Strix Halo の IO ダイ(Radeon 8050S・8060S): Nemez の注釈画像 https://nemez.net/die/
+//   (CPU/Zen_5/STX_annotated.jpg・STXH_IOD_annotated.jpg。2026-12-28 参照)。面積は Tom's Hardware の記事などの非公式な値 [推定]。位置は目測 [推定]。
+//   注釈では RDNA 3.5。本ツールのデータの世代名は「RDNA 3」のまま。
 (function (root) {
   'use strict';
   // WGP の列 × Shader Array の段を、CU(1 つの WGP は CU 2 個。上下に分ける)の四角にする
@@ -257,6 +260,44 @@
       })),
       l2: [[239, 186, 307, 318], [239, 545, 307, 678]],
       io: [['unslice', 'Unslice とインターコネクト', 'Unslice', [239, 320, 307, 543]]],
+    },
+    'Strix Point': {
+      skus: { 'amd-880m': 12, 'amd-890m': 16 }, uarch: 'RDNA 3', busBits: 128, dieUnits: 16, unitName: 'CU', groupName: 'Shader Engine', l2MiB: 2, caveat: true,
+      widthMm: 18.71, heightMm: 12.06, box: [0, 75, 1033, 743], sizeNote: '寸法 18.71 × 12.06 mm は、ダイ写真から測った非公式の値です(約 232.5 mm²)。',
+      source: 'Nemez の Strix Point 注釈画像',
+      mem: [[60, 77, 262, 120], [265, 77, 463, 120], [466, 77, 664, 120], [667, 77, 868, 120]],
+      mc: [[392, 128, 553, 242]], mcLabel: 'メモリコントローラ',
+      gpcs: [{ box: [522, 353, 862, 576], tag: 'SE1', cells: wgp([522, 607, 692, 777, 862], [[355, 463], [464, 575]]) }],
+      l2: [[428, 293, 515, 348]], l2Label: 'L2 キャッシュ', l2Tag: 'L2',
+      io: [
+        ['front', 'コマンドのフロントエンド', '', [556, 230, 682, 350]],
+        ['rb', 'RB+・ラスタライザ', '', [405, 355, 519, 575]],
+        ['cpu', 'CPU(Zen 5 と L3 16MB)', 'Zen 5', [46, 130, 390, 364]],
+        ['cpuc', 'CPU(Zen 5c と L3 8MB)', 'Zen 5c', [50, 367, 390, 645]],
+        ['npu', 'NPU', 'NPU', [727, 127, 965, 328]],
+        ['media', '動画エンジン', '', [872, 332, 1030, 540]],
+        ['disp', '表示エンジン', '', [570, 127, 724, 222]],
+        ['pcie', 'PCIe 4.0 の PHY', 'PCIe', [555, 675, 818, 735]],
+      ],
+    },
+    'Strix Halo': {
+      skus: { 'amd-8050s': 32, 'amd-8060s': 40 }, uarch: 'RDNA 3', busBits: 256, dieUnits: 40, unitName: 'CU', groupName: 'Shader Engine', l2MiB: 4, caveat: true,
+      widthMm: 20.36, heightMm: 15.11, box: [35, 2, 1007, 723], sizeNote: '寸法 20.36 × 15.11 mm は、GPU を含む IO ダイの面積 307.6 mm² と画像の縦横比からの推定です(公開の実測 19.18 × 16.02 mm とは縦横比が合いません)。',
+      source: 'Nemez の Strix Halo IO ダイ注釈画像',
+      mem: [].concat(...[[70, 245], [268, 448]].map(([a, b]) => [[37, a, 74, b], [76, a, 117, b], [925, a, 962, b], [964, a, 1005, b]])),
+      mc: [[128, 30, 228, 70], [118, 195, 228, 245], [118, 250, 228, 290], [118, 362, 228, 400], [813, 30, 923, 70], [813, 195, 923, 245], [813, 250, 923, 290], [808, 362, 922, 400]], mcLabel: 'メモリコントローラ',
+      l3: [].concat(...[[82, 130], [134, 185], [298, 355], [405, 460]].map(([a, b]) => [[130, a, 210, b], [836, a, 908, b]])),
+      gpcs: [[267, 372, 476], [529, 634, 738]].map((xs, n) => ({ box: [xs[0], 181, xs[2], 598], tag: 'SE' + (n + 1), cells: wgp(xs, [[182, 265], [265, 348], [348, 431], [431, 513], [513, 596]]) })),
+      l2: [[267, 54, 766, 91]], l2Label: 'L2 キャッシュ', l2Tag: 'L2 4MiB',
+      io: [
+        ['front', 'コマンドのフロントエンド', '', [478, 182, 527, 596]],
+        ['rb1', 'RB+・ラスタライザ', '', [297, 93, 500, 178]],
+        ['rb2', 'RB+・ラスタライザ', '', [530, 93, 740, 178]],
+        ['ccd', 'CPU ダイ(CCD)との接続', '', [119, 3, 812, 26]],
+        ['npu', 'NPU', 'NPU', [37, 465, 250, 655]],
+        ['media', '動画エンジン', '', [753, 462, 1005, 578]],
+        ['disp', '表示エンジン', '', [771, 592, 918, 678]],
+      ],
     },
     AD103: {
       skus: { 'nv-rtx4080': 76, 'nv-rtx4080s': 80, 'nv-rtx4070tis': 66 }, uarch: 'Ada', busBits: 256, dieUnits: 80, l2MiB: 64,
