@@ -75,9 +75,6 @@
     "NVDEC(第 6 世代)${1}": "NVDEC (6th gen) ${1}",
     "PCIe バッファ": "PCIe buffer",
     "表示の制御": "Display control",
-    "このダイのダイショットはありません。GB202 の配置を半分にした形に、公表の構成を当てた推定図です。": "There is no die shot of this die. This is an estimated diagram: half of the GB202 layout fitted to the published configuration.",
-    "寸法 ${1} × ${2} mm は、面積 ${3} mm² と GB202 の幅からの推定です。": "The ${1} × ${2} mm size is estimated from the ${3} mm² area and the GB202 width.",
-    "(GB202 の配置をもとにした推定図で、実物の面積ではありません)": " (estimated from the GB202 layout; not the real area)",
     "ダイ全体で ${1}MiB(公表の構成)。製品で有効な容量は一部のことがあります。スコアのモデルには入れていません": "${1} MiB on the full die (published configuration). A product may enable only part of it. Not used by the score model",
     "Kurnal Insights の AD103 ダイショット注釈": "the Kurnal Insights AD103 die shot annotations",
     "Kurnal Insights の AD102 ダイショット注釈": "the Kurnal Insights AD102 die shot annotations",
@@ -111,5 +108,17 @@
     "Infinity Cache・メモリコントローラ": "Infinity Cache / memory controller",
     "表示出力(4 本)": "Display outputs (4)",
     "表示エンジン・制御・その他": "Display engine, control, misc."
+  });
+  root.I18N.add({
+    "このダイのダイショットはありません。${1} の配置を半分にした形に、公表の構成を当てた推定図です。": "There is no die shot of this die. This is an estimated diagram: half of the ${1} layout fitted to the published configuration.",
+    "寸法 ${1} × ${2} mm は、面積 ${3} mm² と ${4} の幅からの推定です。": "The ${1} × ${2} mm size is estimated from the ${3} mm² area and the ${4} width.",
+    "(${1} の配置をもとにした推定図で、実物の面積ではありません)": " (estimated from the ${1} layout; not the real area)",
+    "この図は中央の GCD だけです。メモリコントローラと Infinity Cache は別のダイ(MCD)にあります。": "This diagram shows only the central GCD. The memory controllers and Infinity Cache are on separate dies (MCDs).",
+    "Locuza の GA102 解析画像": "Locuza's GA102 analysis image",
+    "Locuza の Navi 31 解析画像": "Locuza's Navi 31 analysis image",
+    "コマンドのフロントエンド": "Command front end",
+    "表示エンジン・PCIe 制御・動画エンジン": "Display, PCIe control and video engines",
+    "PCIe または表示の PHY": "PCIe or display PHY",
+    "表示出力": "Display outputs"
   });
 })(typeof window !== 'undefined' ? window : globalThis);

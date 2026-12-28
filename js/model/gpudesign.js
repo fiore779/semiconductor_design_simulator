@@ -161,13 +161,14 @@
     // ダイショットの配置がある GPU(構成を変えていないとき)は、それを使う
     const plan = DP && DP.find(d);
     if (plan) {
-      const used = Math.round(d.units); const nM = d.busBits / 32; const unit = plan.unitName || 'SM';
-      const notes = [plan.estimate ? 'このダイのダイショットはありません。GB202 の配置を半分にした形に、公表の構成を当てた推定図です。' : `${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。`,
-        plan.estimate ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と GB202 の幅からの推定です。` : plan.sizeFromArea ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と画像の縦横比からの推定です。` : `寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。`,
+      const used = Math.round(d.units); const bits = plan.memBits || 32; const nM = d.busBits / bits; const unit = plan.unitName || 'SM';
+      const notes = [plan.estimate ? `このダイのダイショットはありません。${plan.basedOn} の配置を半分にした形に、公表の構成を当てた推定図です。` : `${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。`,
+        plan.estimate ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と ${plan.basedOn} の幅からの推定です。` : plan.sizeFromArea ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と画像の縦横比からの推定です。` : `寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。`,
         used === plan.dieUnits ? `この製品はダイの ${unit} ${plan.dieUnits} 個がすべて有効です。` : `ダイ全体は ${unit} ${plan.dieUnits} 個で、この製品で有効なのは ${used} 個です(どれが無効かは分かりません)。`];
       if (plan.mem.length > nM) notes.push(`ダイ上のメモリ PHY は ${plan.mem.length} 本で、この製品が使うのは ${nM} 本です(どれかは分かりません)。`);
+      if (plan.chiplet) notes.push('この図は中央の GCD だけです。メモリコントローラと Infinity Cache は別のダイ(MCD)にあります。');
       if (plan.mirrored) notes.push('CU の並びは、注釈にある左上の Shader Engine をほかの 3 基にも当てた推定です。');
-      return { widthMm: plan.widthMm, heightMm: plan.heightMm, areaKnown: true, photo: true, estimate: !!plan.estimate, blocks: DP.build(plan), groups: DP.gpcsOf(plan).length, memCtrl: nM, l2MiB: plan.l2MiB, groupName: plan.groupName || 'GPC', dieUnits: plan.dieUnits, notes, note: notes.join('') };
+      return { widthMm: plan.widthMm, heightMm: plan.heightMm, areaKnown: true, photo: true, estimate: !!plan.estimate, basedOn: plan.basedOn, memBits: bits, memBlocks: plan.mem.length, blocks: DP.build(plan), groups: DP.gpcsOf(plan).length, memCtrl: nM, l2MiB: plan.l2MiB, groupName: plan.groupName || 'GPC', dieUnits: plan.dieUnits, notes, note: notes.join('') };
     }
     const U = UNIT[d.uarch]; const known = typeof areaMm2 === 'number' && areaMm2 > 0;
     const A = known ? areaMm2 : 100; const aspect = 1.15; const H = Math.sqrt(A / aspect); const W = A / H;
@@ -228,8 +229,8 @@
       lines.push('演算量 ' + (b.units * d.perUnit * 2 * d.boostMHz / 1e6).toFixed(2) + ' TFLOPS(全体の ' + (b.units / Math.max(1, Math.round(d.units)) * 100).toFixed(0) + '%)');
       lines.push('1 グループあたりのユニット数は模式図の目安(' + (U ? GROUP_SIZE[U.brand] : '?') + ')で、実物の構成ではありません');
     } else if (b.kind === 'mem') {
-      const ch = fp.memCtrl; const per = d.rateGbps * 32 / 8;
-      lines.push('メモリチャネル 1 本 = 32bit・' + d.rateGbps.toFixed(2) + ' Gbps → ' + per.toFixed(1) + ' GB/s(全体 ' + ev.bwGBs.toFixed(0) + ' GB/s の 1/' + ch + ')');
+      const ch = fp.memCtrl; const bits = fp.memBits || 32; const per = d.rateGbps * bits / 8;
+      lines.push('メモリチャネル 1 本 = ' + bits + 'bit・' + d.rateGbps.toFixed(2) + ' Gbps → ' + per.toFixed(1) + ' GB/s(全体 ' + ev.bwGBs.toFixed(0) + ' GB/s の 1/' + ch + ')');
       if (board) { const GB = root.SDS.model.gpuboard; const bev = GB ? GB.evaluate(board, d, ev) : null; if (bev && bev.ok) lines.push(board.memType + ' ' + board.chipGB + 'GB を ' + (board.clamshell ? '2 チップ(クラムシェル)' : '1 チップ') + ' → このチャネルの容量 ' + board.chipGB * (board.clamshell ? 2 : 1) + 'GB(全体 ' + bev.vramGB + 'GB)'); }
     } else if (b.kind === 'mc') {
       lines.push(/Infinity/.test(b.label) ? 'Infinity Cache とメモリコントローラ(注釈の表記。容量はスコアのモデルに入れていません)' : '64bit 分のメモリコントローラ(注釈の表記)');
@@ -245,7 +246,7 @@
       if (board) { const GB = root.SDS.model.gpuboard; const bev = GB ? GB.evaluate(board, d, ev) : null; if (bev && bev.ok) lines.push('PCIe Gen' + bev.pcie.gen + ' x' + bev.pcie.lanes + ' = ' + bev.pcie.gbps.toFixed(1) + ' GB/s(片方向)'); }
       lines.push('表示・メディア・GigaThread などの内訳は持っていません');
     }
-    lines.push('模式図での大きさ ' + (b.w).toFixed(2) + ' × ' + (b.h).toFixed(2) + ' mm・ダイの ' + share(areaMm2) + (fp.estimate ? '(GB202 の配置をもとにした推定図で、実物の面積ではありません)' : fp.photo ? '(ダイショットの注釈からの目測)' : '(概念図なので実物の面積ではありません)'));
+    lines.push('模式図での大きさ ' + (b.w).toFixed(2) + ' × ' + (b.h).toFixed(2) + ' mm・ダイの ' + share(areaMm2) + (fp.estimate ? '(' + fp.basedOn + ' の配置をもとにした推定図で、実物の面積ではありません)' : fp.photo ? '(ダイショットの注釈からの目測)' : '(概念図なので実物の面積ではありません)'));
     return { id: b.id, kind: b.kind, title, lines };
   }
 
