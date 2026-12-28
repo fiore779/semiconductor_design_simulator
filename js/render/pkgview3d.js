@@ -44,6 +44,11 @@
     'float amb=u_ambient+0.12*n.y;vec3 V=normalize(u_eye-v_pos);vec3 Hh=normalize(L+V);' +
     'float sp=pow(max(dot(n,Hh),0.0),shin)*spec;' +
     'vec3 col=base*(amb+0.75*diff+fill)+vec3(sp);' +
+    // 2026-12-28: 金属(蓋・端子・側面の金属)は上の明るさを映し込み、シリコンは見る角度で薄膜の色味が変わる(見た目だけ)
+    'float env=smoothstep(-0.25,0.9,reflect(-V,n).y);float rim=pow(1.0-max(dot(n,V),0.0),3.0);' +
+    'if(isMat(7.0)||isMat(6.0)||isMat(3.0)){col*=0.62+0.26*env;col+=vec3(0.06)*rim;}' +
+    'else if(isMat(4.0)){vec3 film=cos(6.2832*(vec3(0.0,0.33,0.67)+dot(n,V)*1.6+(v_pos.x+v_pos.z)*0.035));col+=film*0.045+vec3(0.08)*env*rim+vec3(0.025)*env;}' +
+    'else if(isMat(1.0)){col+=vec3(0.05,0.07,0.06)*rim;}' +
     'gl_FragColor=vec4(col,v_col.a);}';
 
   const GL_ERROR_TEXT = 'WebGL が使えません。ブラウザの設定(ハードウェアアクセラレーション)を確認するか、別のブラウザでお試しください。ダイビューは表示できません。';
@@ -412,7 +417,7 @@
           c.font = FONT; c.fillStyle = P.note; const dim = `${(d.realWidthMm || d.widthMm).toFixed(2)} × ${(d.realHeightMm || d.heightMm).toFixed(2)} mm`;
           c.strokeText(dim, midX, botY + 29); c.fillText(dim, midX, botY + 29);
         });
-        (showLabels ? dsg.dies : []).forEach((die) => { // ラベル非表示のときは何も出さず、物だけを見せる
+        (showLabels && !(effIhs() === 'solid' && !(design.package && design.package.lid === false)) ? dsg.dies : []).forEach((die) => { // ラベル非表示のときは何も出さず、物だけを見せる
           const under = die.underlay === true; const dieTop = (under ? scene.underTop : scene.dieTop) + ((scene.lifts && scene.lifts[die.id]) || 0); // 土台のダイは低く、名前・寸法は下側に出す(上のタイルのラベルに重ならない)
           // ダイ名と寸法(設計データの mm)。ダイの 4 隅を画面に投影し、画面上でいちばん上の縁のさらに上(=ダイの外側)に出して、ブロックに重ならないようにする
           const cs = [prj([die.x, dieTop, die.y]), prj([die.x + die.widthMm, dieTop, die.y]), prj([die.x, dieTop, die.y + die.heightMm]), prj([die.x + die.widthMm, dieTop, die.y + die.heightMm])];
@@ -454,6 +459,7 @@
           });
         });
       }
+      if (labelsOn && !heatOn && cam && design.dies.length && effIhs() === 'solid' && cam.pitch > 0.15 && !(design.package && design.package.lid === false)) drawLidMark(c);
       // 注記(模式図であること / 縮尺の根拠 / 編集は 2D で)は、画面では canvas の外(ビューの下の DOM。getNotes)に出す。PNG 書き出し(capturing)のときだけ画像に描く
       if (capturing) {
         c.font = FONT; c.textAlign = 'left'; c.fillStyle = P.note;
@@ -490,6 +496,22 @@
         c.strokeStyle = P.note; c.lineWidth = 1; c.strokeRect(cssW / 2 - w / 2 + 0.5, cssH / 2 - 19.5, w - 1, 39);
         c.fillStyle = P.text; c.fillText(HEAT_TEXT, cssW / 2, cssH / 2);
       }
+    }
+
+    // 蓋の上の刻印(型番)。蓋の上面の 3 点を投影して、面に沿うように傾けて描く(平行投影の近似。見た目だけ)
+    function drawLidMark(c) {
+      const name = design.name; if (!name || !scene.ihs) return;
+      const top = G.designBounds(design).box.y1; const r = scene.ihs; const vp = G.cameraMatrices(cam, aspect()).vp;
+      const o = G.project(vp, [r.x0, top, r.z0], cssW, cssH); const ax = G.project(vp, [r.x1, top, r.z0], cssW, cssH); const az = G.project(vp, [r.x0, top, r.z1], cssW, cssH);
+      if (!o.visible || !ax.visible || !az.visible) return;
+      const W = 1000; const H = Math.max(1, Math.round(1000 * (r.z1 - r.z0) / (r.x1 - r.x0)));
+      c.save();
+      c.transform((ax.x - o.x) / W, (ax.y - o.y) / W, (az.x - o.x) / H, (az.y - o.y) / H, o.x, o.y);
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(40,44,52,0.78)';
+      let size = 110; c.font = `bold ${size}px sans-serif`; const tw = c.measureText(name).width; if (tw > W * 0.82) { size = Math.floor(size * W * 0.82 / tw); c.font = `bold ${size}px sans-serif`; }
+      c.fillText(name, W / 2, H * 0.46);
+      c.font = `${Math.round(size * 0.45)}px sans-serif`; c.fillText('SEMICONDUCTOR DESIGN SIMULATOR', W / 2, H * 0.46 + size * 0.85);
+      c.restore();
     }
 
     function drawOriginLegend(c, P, FONT, info) {
