@@ -72,10 +72,12 @@
   });
   root.I18N.add({
     "${1}から写した配置です(位置は目測の推定。画像は同梱していません)。寸法 ${2} × ${3} mm は二次資料の値です。ダイ全体は SM ${4} 個で、この製品で有効なのは ${5} 個です(どれが無効かは分かりません)": "Layout traced from ${1} (positions are visual estimates; the image is not bundled). The ${2} × ${3} mm size is from a secondary source. The full die has ${4} SMs; ${5} are enabled in this product (which ones are disabled is unknown)",
+    "${1}から写した配置です(位置は目測の推定。画像は同梱していません)。寸法 ${2} × ${3} mm は二次資料の値です。この製品はダイの SM ${4} 個がすべて有効です": "Layout traced from ${1} (positions are visual estimates; the image is not bundled). The ${2} × ${3} mm size is from a secondary source. All ${4} SMs on the die are enabled in this product",
+    "Kurnal Insights の AD103 ダイショット注釈": "the Kurnal Insights AD103 die shot annotations",
     "Kurnal Insights の AD102 ダイショット注釈": "the Kurnal Insights AD102 die shot annotations",
     "ダイ上の SM は ${1} 個(製品ではダイ全体の ${2} 個のうち ${3} 個が有効。このグループで有効な数は分かりません)": "${1} SMs on the die (the product enables ${3} of ${2}; the number enabled in this group is unknown)",
     "64bit 分のメモリコントローラ(注釈の表記)": "64-bit memory controller (as annotated)",
-    "ダイ全体で 96MiB(注釈の値)。製品で有効な容量は一部のことがあります。スコアのモデルには入れていません": "96 MiB on the full die (annotated value). A product may enable only part of it. Not used by the score model",
+    "ダイ全体で ${1}MiB(注釈の値)。製品で有効な容量は一部のことがあります。スコアのモデルには入れていません": "${1} MiB on the full die (annotated value). A product may enable only part of it. Not used by the score model",
     "ダイ上の数と、製品で有効な数は違うことがあります": "The number on the die may differ from the number enabled in the product",
     "(ダイショットの注釈からの目測)": " (estimated from the die shot annotations)",
     "メモリコントローラ(64bit)": "Memory controller (64-bit)",

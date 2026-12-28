@@ -192,3 +192,14 @@ test('ダイショットの配置(AD102): RTX 4090 の構成そのままのと�
   assert.ok(!GD.floorplan(Object.assign({}, d, { units: 100 }), 500).photo); assert.ok(!GD.floorplan(Object.assign({}, d, { busBits: 256 }), 500).photo);
   assert.ok(GD.blockInfo(d, GD.evaluate(d, all), f, null, 'gpc0').lines.join('').includes('144'));
 });
+
+test('ダイショットの配置(AD103): 4080・4080 SUPER・4070 Ti SUPER。AD104 は配置が無いので概念図', () => {
+  const eps = 1e-6;
+  [['nv-rtx4080', 76], ['nv-rtx4080s', 80], ['nv-rtx4070tis', 66]].forEach(([id, units]) => {
+    const d = GD.create({ mode: 'reproduce', base: id }, all).design; assert.strictEqual(Math.round(d.units), units, id);
+    const f = GD.floorplan(d, 378.6); assert.ok(f.photo, id); assert.strictEqual(f.groups, 7);
+    assert.strictEqual(f.blocks.filter((b) => b.kind === 'unit').length, 80); assert.strictEqual(f.blocks.filter((b) => b.kind === 'mem').length, 8);
+    const top = f.blocks.filter((b) => b.kind !== 'unit'); top.forEach((a, i) => top.slice(i + 1).forEach((b) => assert.ok(a.x + a.w <= b.x + eps || b.x + b.w <= a.x + eps || a.y + a.h <= b.y + eps || b.y + b.h <= a.y + eps, a.id + ' ' + b.id)));
+  });
+  assert.ok(!GD.floorplan(GD.create({ mode: 'reproduce', base: 'nv-rtx4070ti' }, all).design, 294.5).photo);
+});

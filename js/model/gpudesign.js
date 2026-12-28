@@ -160,8 +160,10 @@
   function floorplan(d, areaMm2) {
     // ダイショットの配置がある GPU(構成を変えていないとき)は、それを使う
     const plan = DP && DP.find(d);
-    if (plan) return { widthMm: plan.widthMm, heightMm: plan.heightMm, areaKnown: true, photo: true, blocks: DP.build(plan), groups: 12, memCtrl: 12, groupName: 'GPC', dieUnits: plan.dieUnits,
-      note: `${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。ダイ全体は SM ${plan.dieUnits} 個で、この製品で有効なのは ${plan.units} 個です(どれが無効かは分かりません)` };
+    if (plan) return { widthMm: plan.widthMm, heightMm: plan.heightMm, areaKnown: true, photo: true, blocks: DP.build(plan), groups: DP.gpcsOf(plan).length, memCtrl: plan.mem.length, l2MiB: plan.l2MiB, groupName: 'GPC', dieUnits: plan.dieUnits,
+      note: Math.round(d.units) === plan.dieUnits
+        ? `${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。この製品はダイの SM ${plan.dieUnits} 個がすべて有効です`
+        : `${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。ダイ全体は SM ${plan.dieUnits} 個で、この製品で有効なのは ${Math.round(d.units)} 個です(どれが無効かは分かりません)` };
     const U = UNIT[d.uarch]; const known = typeof areaMm2 === 'number' && areaMm2 > 0;
     const A = known ? areaMm2 : 100; const aspect = 1.15; const H = Math.sqrt(A / aspect); const W = A / H;
     const units = Math.max(1, Math.round(d.units)); const gs = U ? GROUP_SIZE[U.brand] : 12;
@@ -227,7 +229,7 @@
     } else if (b.kind === 'mc') {
       lines.push('64bit 分のメモリコントローラ(注釈の表記)');
     } else if (b.kind === 'l2' && fp.photo) {
-      lines.push('ダイ全体で 96MiB(注釈の値)。製品で有効な容量は一部のことがあります。スコアのモデルには入れていません');
+      lines.push('ダイ全体で ' + fp.l2MiB + 'MiB(注釈の値)。製品で有効な容量は一部のことがあります。スコアのモデルには入れていません');
     } else if (b.kind === 'l2') {
       lines.push('キャッシュ容量のデータは持っていません(キャッシュ容量はスコアのモデルに入れていません。設計書 2026-11-28)');
     } else if (b.kind === 'io' && fp.photo) {
