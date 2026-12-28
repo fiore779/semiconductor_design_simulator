@@ -156,7 +156,12 @@
   const GROUP_SIZE = { NVIDIA: 12, AMD: 16, Intel: 4 };
   const GROUP_NAME = { NVIDIA: 'GPC', AMD: 'シェーダーエンジン', Intel: 'レンダースライス' };
   // areaMm2 = ダイ面積(推定または公表。null なら 100mm² 相当の仮寸法)。縦横比は 1.15(仮)。返り値: { widthMm, heightMm, areaKnown, blocks, groups, memCtrl, note }
+  const DP = (root.SDS && root.SDS.gpudieplans) || (typeof require !== 'undefined' ? require('../../data/gpudieplans.js') : null);
   function floorplan(d, areaMm2) {
+    // ダイショットの配置がある GPU(構成を変えていないとき)は、それを使う
+    const plan = DP && DP.find(d);
+    if (plan) return { widthMm: plan.widthMm, heightMm: plan.heightMm, areaKnown: true, photo: true, blocks: DP.build(plan), groups: 12, memCtrl: 12, groupName: 'GPC', dieUnits: plan.dieUnits,
+      note: `${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。ダイ全体は SM ${plan.dieUnits} 個で、この製品で有効なのは ${plan.units} 個です(どれが無効かは分かりません)` };
     const U = UNIT[d.uarch]; const known = typeof areaMm2 === 'number' && areaMm2 > 0;
     const A = known ? areaMm2 : 100; const aspect = 1.15; const H = Math.sqrt(A / aspect); const W = A / H;
     const units = Math.max(1, Math.round(d.units)); const gs = U ? GROUP_SIZE[U.brand] : 12;
@@ -209,6 +214,8 @@
       title = unitName + '(' + (g ? g.label : 'グループ') + ')';
       lines.push(unitName + ' 1 個 = シェーダー ' + d.perUnit + ' 本');
       lines.push('1 ' + unitName + ' あたりの演算量 ' + (d.perUnit * 2 * d.boostMHz / 1e6).toFixed(3) + ' TFLOPS(クロック ' + d.boostMHz + 'MHz)');
+    } else if (b.kind === 'gpc' && fp.photo) {
+      lines.push('ダイ上の SM は ' + b.units + ' 個(製品ではダイ全体の ' + fp.dieUnits + ' 個のうち ' + Math.round(d.units) + ' 個が有効。このグループで有効な数は分かりません)');
     } else if (b.kind === 'gpc') {
       lines.push(unitName + ' ' + b.units + ' 個 = シェーダー ' + b.units * d.perUnit + ' 本');
       lines.push('演算量 ' + (b.units * d.perUnit * 2 * d.boostMHz / 1e6).toFixed(2) + ' TFLOPS(全体の ' + (b.units / Math.max(1, Math.round(d.units)) * 100).toFixed(0) + '%)');
@@ -217,13 +224,19 @@
       const ch = fp.memCtrl; const per = d.rateGbps * 32 / 8;
       lines.push('メモリチャネル 1 本 = 32bit・' + d.rateGbps.toFixed(2) + ' Gbps → ' + per.toFixed(1) + ' GB/s(全体 ' + ev.bwGBs.toFixed(0) + ' GB/s の 1/' + ch + ')');
       if (board) { const GB = root.SDS.model.gpuboard; const bev = GB ? GB.evaluate(board, d, ev) : null; if (bev && bev.ok) lines.push(board.memType + ' ' + board.chipGB + 'GB を ' + (board.clamshell ? '2 チップ(クラムシェル)' : '1 チップ') + ' → このチャネルの容量 ' + board.chipGB * (board.clamshell ? 2 : 1) + 'GB(全体 ' + bev.vramGB + 'GB)'); }
+    } else if (b.kind === 'mc') {
+      lines.push('64bit 分のメモリコントローラ(注釈の表記)');
+    } else if (b.kind === 'l2' && fp.photo) {
+      lines.push('ダイ全体で 96MiB(注釈の値)。製品で有効な容量は一部のことがあります。スコアのモデルには入れていません');
     } else if (b.kind === 'l2') {
       lines.push('キャッシュ容量のデータは持っていません(キャッシュ容量はスコアのモデルに入れていません。設計書 2026-11-28)');
+    } else if (b.kind === 'io' && fp.photo) {
+      lines.push('ダイ上の数と、製品で有効な数は違うことがあります');
     } else if (b.kind === 'io') {
       if (board) { const GB = root.SDS.model.gpuboard; const bev = GB ? GB.evaluate(board, d, ev) : null; if (bev && bev.ok) lines.push('PCIe Gen' + bev.pcie.gen + ' x' + bev.pcie.lanes + ' = ' + bev.pcie.gbps.toFixed(1) + ' GB/s(片方向)'); }
       lines.push('表示・メディア・GigaThread などの内訳は持っていません');
     }
-    lines.push('模式図での大きさ ' + (b.w).toFixed(2) + ' × ' + (b.h).toFixed(2) + ' mm・ダイの ' + share(areaMm2) + '(概念図なので実物の面積ではありません)');
+    lines.push('模式図での大きさ ' + (b.w).toFixed(2) + ' × ' + (b.h).toFixed(2) + ' mm・ダイの ' + share(areaMm2) + (fp.photo ? '(ダイショットの注釈からの目測)' : '(概念図なので実物の面積ではありません)'));
     return { id: b.id, kind: b.kind, title, lines };
   }
 

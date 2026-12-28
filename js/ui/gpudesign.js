@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
-  const COL = { mem: '#7a5fa8', io: '#6b7a85', l2: '#c9922e', gpc: '#2f6f9f', unit: '#7fb8dc' };
+  const COL = { mem: '#7a5fa8', io: '#6b7a85', l2: '#c9922e', gpc: '#2f6f9f', unit: '#7fb8dc', mc: '#4f8a78' };
   // 模式図を SVG にする(ダイの外形・ブロック)。ブロックをクリック/Enter で選択(opts.onSelect)。選択中は枠を強調。幅 opts.width(既定 520)
   function dieSvg(fp, opts) {
     const o = opts || {}; const pad = 4; const sc = (o.width || 520) / fp.widthMm; const w = fp.widthMm * sc; const hh = fp.heightMm * sc;
@@ -16,7 +16,9 @@
       svg.appendChild(r); return r;
     };
     rc({ x: 0, y: 0, w: fp.widthMm, h: fp.heightMm, id: 'die' }, '#1d2a33', '#8a9aa5', 'ダイの外形', false);
-    ['mem', 'io', 'l2', 'gpc', 'unit'].forEach((k) => fp.blocks.filter((b) => b.kind === k).forEach((b) => rc(b, k === 'gpc' ? '#16384f' : COL[k], k === 'gpc' ? COL.gpc : null, b.label + (b.units ? '(' + b.units + ' ユニット)' : ''), true)));
+    ['mem', 'mc', 'io', 'l2', 'gpc', 'unit'].forEach((k) => fp.blocks.filter((b) => b.kind === k).forEach((b) => rc(b, k === 'gpc' ? '#16384f' : COL[k], k === 'gpc' ? COL.gpc : null, b.label + (b.units ? '(' + b.units + ' ユニット)' : ''), true)));
+    // 名前の札(ダイショットの配置のとき)。クリックは下の四角に通す
+    fp.blocks.filter((b) => b.tag).forEach((b) => { const t = document.createElementNS(NS, 'text'); const fs = Math.max(8, Math.min(13, b.h * sc * 0.55, b.w * sc / b.tag.length * 1.5)); t.setAttribute('x', String((b.x + b.w / 2) * sc)); t.setAttribute('y', String((b.y + b.h / 2) * sc + fs * 0.35)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', fs.toFixed(1)); t.setAttribute('fill', '#fff'); t.setAttribute('stroke', '#000a'); t.setAttribute('stroke-width', '2.5'); t.setAttribute('paint-order', 'stroke'); t.setAttribute('pointer-events', 'none'); t.textContent = b.tag; svg.appendChild(t); });
     if (o.onSelect) svg.addEventListener('click', () => o.onSelect(null));
     return svg;
   }
@@ -236,9 +238,9 @@
       kpi.appendChild(tile('性能 / 電力', ev.predicted != null && ev.powerW ? fmt(ev.predicted / ev.powerW, 0) : '—', ev.base && ev.basePower && ev.base.pred ? 'ベース ' + fmt(ev.base.pred / ev.basePower, 0) : ''));
       if (board && design.cls !== 'igpu') { const kb = GB.evaluate(board, design, ev); if (kb.ok) kpi.appendChild(tile('メモリ', kb.vramGB + ' GB', kb.memType + '・' + fmt(ev.bwGBs, 0) + ' GB/s')); }
       const am = ev.area ? ev.area.areaMm2 : ev.baseArea ? ev.baseArea.areaMm2 : null; const fpn = GD.floorplan(design, am);
-      dieBox.appendChild(h('h4', { text: 'ダイの模式図' + (am ? `(約 ${fmt(fpn.widthMm, 1)} × ${fmt(fpn.heightMm, 1)} mm・${fmt(am, 0)} mm²)` : '(寸法は仮)') }));
+      dieBox.appendChild(h('h4', { text: 'ダイの模式図' + (am ? `(約 ${fmt(fpn.widthMm, 1)} × ${fmt(fpn.heightMm, 1)} mm・${fmt(fpn.photo ? fpn.widthMm * fpn.heightMm : am, 0)} mm²)` : '(寸法は仮)') }));
       dieBox.appendChild(dieSvg(fpn, { width: o.dieWidth || 520, selected, onSelect: (id) => { selected = id; renderDieOnly(ev, fpn); } }));
-      dieBox.appendChild(h('p', { class: 'small', text: fpn.note + `。${fpn.groupName} ${fpn.groups}・メモリ ${fpn.memCtrl} ブロック` }));
+      dieBox.appendChild(h('p', { class: 'small', text: fpn.note + (fpn.photo ? '' : `。${fpn.groupName} ${fpn.groups}・メモリ ${fpn.memCtrl} ブロック`) }));
       renderBoard(ev); renderBoardView(fpn); renderCard(ev, fpn); renderHistory(); emit();
     }
     // 設計を作る前: 左で選んでいる GPU を再現したカードを出す(設計・履歴には入れない)

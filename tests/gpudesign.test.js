@@ -117,8 +117,8 @@ test('ダイの模式図: ユニット数・メモリ数・面積が設計どお
   const eps = 1e-6;
   const check = (id, area) => {
     const d = GD.create({ mode: 'reproduce', base: id }, all).design; const f = GD.floorplan(d, area);
-    assert.ok(Math.abs(f.widthMm * f.heightMm - (area || 100)) < 1e-6);
-    const units = f.blocks.filter((b) => b.kind === 'unit'); assert.strictEqual(units.length, Math.round(d.units), id);
+    if (!f.photo) assert.ok(Math.abs(f.widthMm * f.heightMm - (area || 100)) < 1e-6);
+    const units = f.blocks.filter((b) => b.kind === 'unit'); assert.strictEqual(units.length, f.photo ? f.dieUnits : Math.round(d.units), id);
     assert.strictEqual(f.blocks.filter((b) => b.kind === 'mem').length, d.busBits / 32, id); assert.strictEqual(f.memCtrl, d.busBits / 32);
     f.blocks.forEach((b) => { assert.ok(b.x >= -eps && b.y >= -eps && b.x + b.w <= f.widthMm + eps && b.y + b.h <= f.heightMm + eps && b.w > 0 && b.h > 0, id + ' ' + b.id); });
     // 最上位のブロック(mem・io・l2・gpc)は重ならない
@@ -128,7 +128,7 @@ test('ダイの模式図: ユニット数・メモリ数・面積が設計どお
     return f;
   };
   check('nv-rtx4070', 294.5); check('nv-rtx4090', 608.5); check('amd-rx7900xtx', null); check('intel-arc-a770', 406); check('nv-rtx5050', 149); check('amd-rx6500xt', 107);
-  assert.strictEqual(check('nv-rtx4090', 608.5).groups, 11); // 128 SM ÷ 12 ≒ 11
+  assert.strictEqual(check('nv-rtx4090', 608.5).groups, 12); // ダイショットの配置: GPC 12(128 SM の概念図なら 11)
   assert.ok(/概念図/.test(GD.floorplan(GD.create({ mode: 'new', uarch: 'Ada', cls: 'dgpu' }, all).design, null).note));
 });
 
@@ -183,4 +183,12 @@ test('熱: 必要な熱抵抗 = (Tj 上限 − 周囲)/ 電力 − ダイの熱�
   // 設計の評価の電力・面積から実際に求まる(RTX 4070 の再現)
   const e = GD.evaluate(GD.create({ mode: 'reproduce', base: 'nv-rtx4070' }, all).design, all);
   const tn = PH.thermalNeed({ powerW: e.powerW, areaMm2: e.area.areaMm2, tAmbC: 25, tjMaxC: 100 }); assert.ok(tn.rMaxKW > 0.2 && tn.rMaxKW < 0.5, String(tn.rMaxKW));
+});
+
+test('ダイショットの配置(AD102): RTX 4090 の構成そのままのときだけ使う', () => {
+  const d = GD.create({ mode: 'reproduce', base: 'nv-rtx4090' }, all).design; const f = GD.floorplan(d, 608.5);
+  assert.ok(f.photo); assert.strictEqual(f.blocks.filter((b) => b.kind === 'gpc').length, 12); assert.strictEqual(f.blocks.filter((b) => b.kind === 'unit').length, 144);
+  assert.strictEqual(f.blocks.filter((b) => b.kind === 'mem').length, 12); assert.ok(Math.abs(f.widthMm * f.heightMm - 616.03) < 0.1);
+  assert.ok(!GD.floorplan(Object.assign({}, d, { units: 100 }), 500).photo); assert.ok(!GD.floorplan(Object.assign({}, d, { busBits: 256 }), 500).photo);
+  assert.ok(GD.blockInfo(d, GD.evaluate(d, all), f, null, 'gpc0').lines.join('').includes('144'));
 });
