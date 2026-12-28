@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
-  const COL = { mem: '#7a5fa8', io: '#6b7a85', l2: '#c9922e', gpc: '#2f6f9f', unit: '#7fb8dc', mc: '#4f8a78' };
+  const COL = { mem: '#7a5fa8', io: '#6b7a85', l2: '#c9922e', gpc: '#2f6f9f', unit: '#7fb8dc', mc: '#4f8a78', l3: '#a4483f' };
   // 模式図を SVG にする(ダイの外形・ブロック)。ブロックをクリック/Enter で選択(opts.onSelect)。選択中は枠を強調。幅 opts.width(既定 520)
   function dieSvg(fp, opts) {
     const o = opts || {}; const pad = 4; const sc = Math.min((o.width || 520) / fp.widthMm, 560 / fp.heightMm); const w = fp.widthMm * sc; const hh = fp.heightMm * sc; // 縦長のダイは高さ 560px まで
@@ -16,7 +16,7 @@
       svg.appendChild(r); return r;
     };
     rc({ x: 0, y: 0, w: fp.widthMm, h: fp.heightMm, id: 'die' }, '#1d2a33', '#8a9aa5', 'ダイの外形', false);
-    ['mem', 'mc', 'io', 'l2', 'gpc', 'unit'].forEach((k) => fp.blocks.filter((b) => b.kind === k).forEach((b) => rc(b, k === 'gpc' ? '#16384f' : COL[k], k === 'gpc' ? COL.gpc : null, b.label + (b.units ? '(' + b.units + ' ユニット)' : ''), true)));
+    ['mem', 'mc', 'l3', 'io', 'l2', 'gpc', 'unit'].forEach((k) => fp.blocks.filter((b) => b.kind === k).forEach((b) => rc(b, k === 'gpc' ? '#16384f' : COL[k], k === 'gpc' ? COL.gpc : null, b.label + (b.units ? '(' + b.units + ' ユニット)' : ''), true)));
     // 名前の札(ダイショットの配置のとき)。クリックは下の四角に通す
     fp.blocks.filter((b) => b.tag).forEach((b) => { const t = document.createElementNS(NS, 'text'); const fs = Math.max(8, Math.min(13, b.h * sc * 0.55, b.w * sc / b.tag.length * 1.5)); t.setAttribute('x', String((b.x + b.w / 2) * sc)); t.setAttribute('y', String((b.y + b.h / 2) * sc + fs * 0.35)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', fs.toFixed(1)); t.setAttribute('fill', '#fff'); t.setAttribute('stroke', '#000a'); t.setAttribute('stroke-width', '2.5'); t.setAttribute('paint-order', 'stroke'); t.setAttribute('pointer-events', 'none'); t.textContent = b.tag; svg.appendChild(t); });
     if (o.onSelect) svg.addEventListener('click', () => o.onSelect(null));

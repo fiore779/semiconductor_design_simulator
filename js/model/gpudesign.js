@@ -167,7 +167,8 @@
         used === plan.dieUnits ? `この製品はダイの ${unit} ${plan.dieUnits} 個がすべて有効です。` : `ダイ全体は ${unit} ${plan.dieUnits} 個で、この製品で有効なのは ${used} 個です(どれが無効かは分かりません)。`];
       if (plan.mem.length > nM) notes.push(`ダイ上のメモリ PHY は ${plan.mem.length} 本で、この製品が使うのは ${nM} 本です(どれかは分かりません)。`);
       if (plan.chiplet) notes.push('この図は中央の GCD だけです。メモリコントローラと Infinity Cache は別のダイ(MCD)にあります。');
-      if (plan.mirrored) notes.push('CU の並びは、注釈にある左上の Shader Engine をほかの 3 基にも当てた推定です。');
+      if (plan.mirrored) notes.push('CU の並びは、注釈で区切られた部分をほかの部分にも当てた推定です。');
+      if (plan.caveat) notes.push('注釈者は、推測を含み誤りがあり得ると書いています。');
       return { widthMm: plan.widthMm, heightMm: plan.heightMm, areaKnown: true, photo: true, estimate: !!plan.estimate, basedOn: plan.basedOn, memBits: bits, memBlocks: plan.mem.length, blocks: DP.build(plan), groups: DP.gpcsOf(plan).length, memCtrl: nM, l2MiB: plan.l2MiB, groupName: plan.groupName || 'GPC', dieUnits: plan.dieUnits, notes, note: notes.join('') };
     }
     const U = UNIT[d.uarch]; const known = typeof areaMm2 === 'number' && areaMm2 > 0;
@@ -232,6 +233,8 @@
       const ch = fp.memCtrl; const bits = fp.memBits || 32; const per = d.rateGbps * bits / 8;
       lines.push('メモリチャネル 1 本 = ' + bits + 'bit・' + d.rateGbps.toFixed(2) + ' Gbps → ' + per.toFixed(1) + ' GB/s(全体 ' + ev.bwGBs.toFixed(0) + ' GB/s の 1/' + ch + ')');
       if (board) { const GB = root.SDS.model.gpuboard; const bev = GB ? GB.evaluate(board, d, ev) : null; if (bev && bev.ok) lines.push(board.memType + ' ' + board.chipGB + 'GB を ' + (board.clamshell ? '2 チップ(クラムシェル)' : '1 チップ') + ' → このチャネルの容量 ' + board.chipGB * (board.clamshell ? 2 : 1) + 'GB(全体 ' + bev.vramGB + 'GB)'); }
+    } else if (b.kind === 'l3') {
+      lines.push('Infinity Cache のタイル 1 個は 4MB(注釈の値)。スコアのモデルには入れていません');
     } else if (b.kind === 'mc') {
       lines.push(/Infinity/.test(b.label) ? 'Infinity Cache とメモリコントローラ(注釈の表記。容量はスコアのモデルに入れていません)' : '64bit 分のメモリコントローラ(注釈の表記)');
     } else if (b.kind === 'l2' && fp.photo && !fp.l2MiB) {

@@ -99,7 +99,6 @@
     "この製品はダイの ${1} ${2} 個がすべて有効です。": "All ${2} ${1}s on the die are enabled in this product.",
     "ダイ全体は ${1} ${2} 個で、この製品で有効なのは ${3} 個です(どれが無効かは分かりません)。": "The full die has ${2} ${1}s; ${3} are enabled in this product (which ones are disabled is unknown).",
     "ダイ上のメモリ PHY は ${1} 本で、この製品が使うのは ${2} 本です(どれかは分かりません)。": "The die has ${1} memory PHYs and this product uses ${2} (which ones is unknown).",
-    "CU の並びは、注釈にある左上の Shader Engine をほかの 3 基にも当てた推定です。": "The CU arrangement is estimated by applying the annotated top-left Shader Engine to the other three.",
     "ダイ上の ${1} は ${2} 個(製品ではダイ全体の ${3} 個のうち ${4} 個が有効。このグループで有効な数は分かりません)": "${2} ${1}s on the die (the product enables ${4} of ${3}; the number enabled in this group is unknown)",
     "High Yield の Navi 48 解析画像": "High Yield's Navi 48 analysis image",
     "Infinity Cache とメモリコントローラ(注釈の表記。容量はスコアのモデルに入れていません)": "Infinity Cache and memory controller (as annotated; capacity is not used by the score model)",
@@ -120,5 +119,18 @@
     "表示エンジン・PCIe 制御・動画エンジン": "Display, PCIe control and video engines",
     "PCIe または表示の PHY": "PCIe or display PHY",
     "表示出力": "Display outputs"
+  });
+  root.I18N.add({
+    "CU の並びは、注釈で区切られた部分をほかの部分にも当てた推定です。": "The CU arrangement is estimated by applying the subdivided part of the annotation to the other parts.",
+    "注釈者は、推測を含み誤りがあり得ると書いています。": "The annotator states that it includes guesswork and may contain errors.",
+    "Infinity Cache のタイル 1 個は 4MB(注釈の値)。スコアのモデルには入れていません": "One Infinity Cache tile is 4 MB (annotated value). Not used by the score model",
+    "Infinity Cache(4MB)": "Infinity Cache (4 MB)",
+    "Nemez の Navi 21 注釈画像": "Nemez's Navi 21 annotated image",
+    "Nemez の Navi 22 注釈画像": "Nemez's Navi 22 annotated image",
+    "メモリコントローラ": "Memory controller",
+    "Infinity Fabric ブリッジの PHY": "Infinity Fabric bridge PHY",
+    "PCIe・動画エンジン・表示の IO": "PCIe, video engine and display IO",
+    "表示出力の PHY": "Display output PHY",
+    "動画エンジン": "Video engine"
   });
 })(typeof window !== 'undefined' ? window : globalThis);
