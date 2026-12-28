@@ -124,6 +124,8 @@
   function refreshChrome() {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('lang', lang);
+    // 英語表示のとき、ブラウザの自動翻訳が日本語へ訳し戻すのを止める
+    if (lang === 'en') document.documentElement.setAttribute('translate', 'no'); else document.documentElement.removeAttribute('translate');
     const tt = document.querySelector('title');
     if (tt) { if (!tt.__ja) tt.__ja = tt.textContent; tt.textContent = lang === 'en' ? tr(tt.__ja) : tt.__ja; }
   }
