@@ -164,16 +164,17 @@
     const kpi = h('div', { id: 'gd-kpi', class: 'gd-kpi', role: 'status', 'aria-live': 'polite' });
     const boardView = h('div', { id: 'gd-boardview' });
     // カードの 3D 表示。canvas は作り直さず(WebGL の文脈を増やさない)、中身だけ差し替える
-    let card3d = null; let coolerOn = true; const card3dBox = h('div', { id: 'gd-card3d' });
+    let card3d = null; let coolerOn = true; const shown = { fans: true, shroud: true, heatsink: true, bracket: true }; const card3dBox = h('div', { id: 'gd-card3d' });
     const coolerChk = h('input', { type: 'checkbox', id: 'gd-cooler3d', checked: 'checked', onchange: (e) => { coolerOn = e.target.checked; render(); } });
+    const partChks = [['fans', 'ファン'], ['shroud', '外枠'], ['heatsink', 'ヒートシンク'], ['bracket', '金属ブラケット']].map(([k, t]) => h('label', { class: 'gd-check' }, h('input', { type: 'checkbox', id: 'gd-3d-' + k, checked: 'checked', onchange: (e) => { shown[k] = e.target.checked; render(); } }), ' ' + t));
     const card3dPre = h('p', { class: 'small', id: 'gd-3dpre' });
-    const card3dWrap = h('div', { id: 'gd-3dwrap', hidden: 'hidden' }, h('h4', { text: 'カードの 3D 表示' }), card3dPre, h('label', { class: 'gd-check' }, coolerChk, ' 冷却器を表示'), card3dBox, h('p', { class: 'small', text: 'ドラッグで回転、ホイール・ピンチで拡大縮小。形と高さは模式です。' }));
+    const card3dWrap = h('div', { id: 'gd-3dwrap', hidden: 'hidden' }, h('h4', { text: 'カードの 3D 表示' }), card3dPre, h('div', { class: 'gd-3dopts' }, h('label', { class: 'gd-check' }, coolerChk, ' 冷却器を表示'), partChks), card3dBox, h('p', { class: 'small', text: 'ドラッグで回転、ホイール・ピンチで拡大縮小。形と高さは模式です。' }));
     function renderCard3d(lay, bd, preview) {
       card3dWrap.hidden = !lay; if (!lay) return;
       card3dPre.textContent = preview ? `プレビュー: ${preview}。「設計を作る」を押すと、この設計のカードを表示します。` : '';
       if (!card3d) card3d = root.SDS.render.box3d.create(card3dBox, {});
       if (!card3d) { card3dWrap.hidden = true; return; }
-      card3d.setScene(root.SDS.render.scene3d.cardScene(lay, bd.cooler, { cooler: coolerOn }), `${Math.round(lay.widthMm)}x${bd.cooler.slots}`, 'グラフィックカードの 3D 表示(模式図)', null);
+      card3d.setScene(root.SDS.render.scene3d.cardScene(lay, bd.cooler, Object.assign({ cooler: coolerOn }, shown)), `${Math.round(lay.widthMm)}x${bd.cooler.slots}`, 'グラフィックカードの 3D 表示(模式図)', null);
     }
     const out = h('div', { id: 'gd-out', role: 'status', 'aria-live': 'polite' }); const dieBox = h('div', { id: 'gd-die' }); const cardBox = h('div', { id: 'gd-card', class: 'small', role: 'region', 'aria-label': 'ブロック詳細', 'aria-live': 'polite' }); const histBox = h('div', { id: 'gd-hist' });
     function renderCard(ev, fpn) {

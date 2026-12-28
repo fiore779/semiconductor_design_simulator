@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   let ws = null; let on = false; let notifyFn = null; let prevBottomHidden = true;
-  let view3d = false; let v3 = null; let board = null; let selected = null; const hist = []; let pos = -1; let els = null; let deps = null; let drag = null;
+  let view3d = false; let gpuCooler = true; let v3 = null; let board = null; let selected = null; const hist = []; let pos = -1; let els = null; let deps = null; let drag = null;
   const KEY = 'sds.board'; const NS = 'http://www.w3.org/2000/svg';
   const $ = (id) => document.getElementById(id);
   const B = () => root.SDS.model.board;
@@ -39,7 +39,9 @@
     const b2 = h('button', { type: 'button', class: 'btn', id: 'bd-view2d', 'aria-pressed': 'true', onclick: () => setView(false) }, '平面図');
     const b3 = h('button', { type: 'button', class: 'btn', id: 'bd-view3d', 'aria-pressed': 'false', onclick: () => setView(true) }, '3D 表示');
     const box3 = h('div', { id: 'bd-3d', hidden: 'hidden' }); const note3 = h('p', { class: 'note small', id: 'bd-3dnote', hidden: 'hidden', text: 'ドラッグで回転、右ドラッグで移動、ホイール・ピンチで拡大縮小、部品のクリックで選択。高さと形は模式です。' });
-    els = { b2, b3, box3, note3, tpl: tpl.el, form: form.el, wI, hI, psu, svg, props, result };
+    const gcChk = h('input', { type: 'checkbox', id: 'bd-gpucooler', checked: 'checked', onchange: (e) => { gpuCooler = e.target.checked; draw3d(); } });
+    const gcLab = h('label', { class: 'gd-check', id: 'bd-gpucooler-l', hidden: 'hidden' }, gcChk, ' グラフィックボードの冷却器を表示');
+    els = { gcLab, b2, b3, box3, note3, tpl: tpl.el, form: form.el, wI, hI, psu, svg, props, result };
     ws = h('section', { id: 'boardws', 'aria-label': '基板画面', hidden: 'hidden' },
       h('aside', { id: 'boardws-left', 'aria-label': '基板の操作' },
         h('div', { class: 'gpuws-head' }, h('strong', { text: '基板設計' }), h('button', { type: 'button', class: 'btn', id: 'bd-back', onclick: () => leave() }, 'CPU 画面へ戻る')),
@@ -49,7 +51,7 @@
         h('h4', { text: '部品を追加' }), palette,
         h('p', { class: 'note small', text: '部品はドラッグで移動します。選んで矢印キー(Shift で 5mm)・R で回転・Delete で削除もできます。' }),
         h('p', { class: 'note small', text: '部品の寸法と配置は模式です。電気配線は確認していません。レーン数は公式値のある CPU だけ確認します。' })),
-      h('section', { id: 'boardws-center', 'aria-label': '基板' }, h('div', { class: 'bd-viewbar' }, b2, ' ', b3), svg, box3, note3),
+      h('section', { id: 'boardws-center', 'aria-label': '基板' }, h('div', { class: 'bd-viewbar' }, b2, ' ', b3, ' ', gcLab), svg, box3, note3),
       h('aside', { id: 'boardws-right', 'aria-label': '部品と結果' }, h('h3', { text: '選んだ部品' }), props, h('h3', { text: '基板のチェック' }), result));
     const app = $('app'); app.insertBefore(ws, $('workarea').nextSibling);
     svg.addEventListener('pointermove', onMove); svg.addEventListener('pointerup', onUp); svg.addEventListener('pointercancel', onUp);
@@ -59,14 +61,14 @@
   function setView(on3) {
     view3d = on3;
     if (on3 && !v3) { v3 = root.SDS.render.box3d.create(els.box3, { onPick: (id) => { selected = id && board.parts.some((p) => p.id === id) ? id : null; render(); } }); if (!v3) { view3d = false; notify('✗ WebGL が使えないので 3D 表示はできません。', 'err'); } }
-    els.svg.style.display = view3d ? 'none' : ''; els.box3.hidden = !view3d; els.note3.hidden = !view3d;
+    els.svg.style.display = view3d ? 'none' : ''; els.box3.hidden = !view3d; els.note3.hidden = !view3d; els.gcLab.hidden = !view3d;
     els.b2.setAttribute('aria-pressed', String(!view3d)); els.b3.setAttribute('aria-pressed', String(view3d));
     render();
   }
   function draw3d() {
     if (!view3d || !v3) return;
     const gpus = root.SDS_DATA.gpus;
-    const sc = root.SDS.render.scene3d.boardScene(board, { sizeOf: (p) => B().sizeOf(p), parts: D().parts, tgpOf: (id) => (gpus.find((g) => g.id === id) || {}).tgpW });
+    const sc = root.SDS.render.scene3d.boardScene(board, { sizeOf: (p) => B().sizeOf(p), parts: D().parts, tgpOf: (id) => (gpus.find((g) => g.id === id) || {}).tgpW, gpuCooler });
     sc.labels.forEach((l) => { const p = board.parts.find((x) => x.id === l.part); if (p) l.text = partLabel(p); });
     v3.setScene(sc, `${board.w}x${board.h}`, '基板の 3D 表示(模式図)', selected);
   }

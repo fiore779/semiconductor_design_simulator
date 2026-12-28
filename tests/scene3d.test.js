@@ -37,3 +37,13 @@ test('GPU カード: 冷却器の表示を消すと立体が減り、ファン�
   assert.strictEqual(on.items.filter((i) => i.id === 'fan').length, 3);
   assert.strictEqual(S.cardScene(lay, Object.assign({}, cooler, { kind: 'blower' })).items.filter((i) => i.id === 'fan').length, 1);
 });
+
+test('GPU: 冷却器の部品ごとの表示と、基板の上のカードの冷却器の切り替え', () => {
+  const lay = { widthMm: 240, heightMm: 110, blocks: [{ id: 'gpu', kind: 'gpu', label: 'GPU ダイ', x: 70, y: 45, w: 18, h: 16 }] };
+  const cooler = { kind: 'axial', slots: 2, lengthMm: 260, widthMm: 112, fans: 2 };
+  const has = (o, id) => S.cardScene(lay, cooler, o).items.some((i) => i.id === id);
+  [['fans', 'fan'], ['shroud', 'shroud'], ['heatsink', 'fins'], ['bracket', 'bracket']].forEach(([k, id]) => { assert.ok(has({}, id), id); assert.ok(!has({ [k]: false }, id), k); });
+  let b = B.fromTemplate('atx'); b = B.update(b, b.parts.find((p) => p.type === 'pcie16').id, { insert: { gpuId: 'nv-rtx4070' } });
+  const on = S.boardScene(b, info).items; const off = S.boardScene(b, Object.assign({ gpuCooler: false }, info)).items;
+  assert.ok(on.some((i) => i.type === 'cyl' && i.blades)); assert.ok(!off.some((i) => i.type === 'cyl' && i.blades)); assert.ok(finite(off));
+});

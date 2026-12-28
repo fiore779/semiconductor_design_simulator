@@ -23,15 +23,23 @@
   }
 
   // グラフィックカードを x16 スロットに挿した形: スロット沿いに立つ基板と冷却器。長さはカードの図の寸法(目安 1 スロット 20mm)
-  function standingCard(out, id, x, z, w, d, tgpW) {
+  function standingCard(out, id, x, z, w, d, tgpW, parts) {
+    const show = parts || {};
     const horiz = w >= d; const len = Math.max(w, d) * (tgpW > 250 ? 3.3 : tgpW > 150 ? 2.9 : 2.4); const height = 111; const thick = tgpW > 250 ? 50 : 40;
     const fans = tgpW > 200 ? 3 : 2;
     if (horiz) {
       out.push(box(id, x, 4, z + d / 2 - 0.8, len, height, 1.6, C.pcb));
+      if (show.cooler === false) { // 冷却器を外した状態: GPU のチップとメモリが見える
+        out.push(box(id, x + len * 0.36, 4 + height * 0.42, z + d / 2 + 0.8, 24, 24, 1.6, C.metal, { mat: 'metal' }));
+        [[-16, 0], [-16, 16], [28, 0], [28, 16], [2, -15], [2, 28]].forEach((m) => out.push(box(id, x + len * 0.36 + m[0], 4 + height * 0.42 + m[1], z + d / 2 + 0.8, 12, 11, 1.2, C.black)));
+        for (let i = 0; i < 6; i++) out.push(box(id, x + len * 0.66 + (i % 3) * 12, 4 + height * (0.3 + 0.2 * Math.floor(i / 3)), z + d / 2 + 0.8, 8, 8, 4, C.vrm));
+        return;
+      }
       out.push(box(id, x + 2, 12, z + d / 2 + 0.8, len - 4, height - 16, thick - 4, C.dark, { mat: 'metal' }));
       for (let i = 0; i < fans; i++) out.push(cyl(id, x + 2 + (len - 4) * (i + 0.5) / fans, 4 + height / 2, z + d / 2 + 0.8 + thick - 4, Math.min(40, (len - 4) / fans / 2 - 3), 1.5, C.black, { axis: 'z', blades: 9 }));
     } else {
       out.push(box(id, x + w / 2 - 0.8, 4, z, 1.6, height, len, C.pcb));
+      if (show.cooler === false) { out.push(box(id, x + w / 2 + 0.8, 4 + height * 0.42, z + len * 0.36, 1.6, 24, 24, C.metal, { mat: 'metal' })); return; }
       out.push(box(id, x + w / 2 + 0.8, 12, z + 2, thick - 4, height - 16, len - 4, C.dark, { mat: 'metal' }));
       for (let i = 0; i < fans; i++) out.push(cyl(id, x + w / 2 + 0.8 + thick - 4, 4 + height / 2, z + 2 + (len - 4) * (i + 0.5) / fans, Math.min(40, (len - 4) / fans / 2 - 3), 1.5, C.black, { axis: 'x', blades: 9 }));
     }
@@ -48,8 +56,25 @@
       const flat = (h, color, extra) => out.push(box(id, x, 0, y, w, h, d, color, extra));
       let top = 3;
       if (p.type === 'cpu') {
-        if (p.socket === 'BGA') { flat(0.8, C.dark); if (ins) out.push(box(id, x + w * 0.18, 0.8, y + d * 0.18, w * 0.64, 0.8, d * 0.64, C.cpu, { mat: 'metal' })); top = 1.6; }
-        else { flat(3, C.metal, { mat: 'metal' }); out.push(box(id, x + w * 0.12, 3, y + d * 0.12, w * 0.76, 0.6, d * 0.76, C.black)); if (ins) out.push(box(id, x + w * 0.16, 3.6, y + d * 0.16, w * 0.68, 3, d * 0.68, C.cpu, { mat: 'metal' })); top = ins ? 6.6 : 3.6; }
+        if (p.socket === 'BGA') { // 直付けの SoC: 小さな基板・むき出しのダイ・周りのコンデンサ
+          flat(0.8, C.dark);
+          if (ins) { out.push(box(id, x + w * 0.24, 0.8, y + d * 0.24, w * 0.52, 0.8, d * 0.52, C.cpu, { mat: 'metal' })); for (let i = 0; i < 5; i++) { const a = 0.14 + i * 0.16; out.push(box(id, x + w * a, 0.8, y + d * 0.08, w * 0.08, 0.5, d * 0.05, C.cap), box(id, x + w * a, 0.8, y + d * 0.87, w * 0.08, 0.5, d * 0.05, C.cap)); } }
+          top = 1.6;
+        }
+        else { // ソケット(土台・接点の面)+ 保持金具とレバー。CPU を載せると基板と 2 段の蓋
+          flat(2.4, C.dark);
+          out.push(box(id, x + w * 0.12, 2.4, y + d * 0.12, w * 0.76, 0.5, d * 0.76, C.black));
+          const f = w * 0.07;
+          [[0, 0, w, f], [0, d - f, w, f], [0, f, f, d - 2 * f], [w - f, f, f, d - 2 * f]].forEach((r) => out.push(box(id, x + r[0], 2.4, y + r[1], r[2], 1.6, r[3], C.metal, { mat: 'metal' })));
+          out.push(box(id, x + w + 1, 1.2, y + d * 0.12, 1.2, 1.2, d * 0.9, C.metal, { mat: 'metal' }), box(id, x + w - 2, 1.2, y + d * 1.02, 4.2, 1.2, 1.2, C.metal, { mat: 'metal' }));
+          if (ins) {
+            out.push(box(id, x + w * 0.15, 2.9, y + d * 0.15, w * 0.7, 1, d * 0.7, C.pcb));
+            out.push(box(id, x + w * 0.19, 3.9, y + d * 0.19, w * 0.62, 1.2, d * 0.62, C.metal, { mat: 'metal' }));
+            out.push(box(id, x + w * 0.24, 5.1, y + d * 0.24, w * 0.52, 1.2, d * 0.52, C.white, { mat: 'metal' }));
+            out.push(box(id, x + w * 0.155, 3.9, y + d * 0.81, w * 0.035, 0.15, d * 0.035, C.gold));
+          } else for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if (i < 2 || i > 3 || j < 2 || j > 3) out.push(box(id, x + w * (0.17 + i * 0.116), 2.9, y + d * (0.17 + j * 0.116), w * 0.07, 0.12, d * 0.07, C.gold));
+          top = ins ? 6.3 : 4;
+        }
       } else if (p.type === 'dimm') {
         flat(8, C.black); top = 8;
         if (ins) { const alongX = w >= d; out.push(alongX ? box(id, x + 3, 6, y + d / 2 - 0.7, w - 6, 31, 1.4, C.mem) : box(id, x + w / 2 - 0.7, 6, y + 3, 1.4, 31, d - 6, C.mem)); for (let i = 0; i < 8; i++) { const a = 4 + i * ((Math.max(w, d) - 8) / 8); const L = (Math.max(w, d) - 8) / 8 * 0.8; out.push(alongX ? box(id, x + a, 16, y + d / 2 + 0.7, L, 12, 0.9, C.black) : box(id, x + w / 2 + 0.7, 16, y + a, 0.9, 12, L, C.black)); } top = 37; }
@@ -61,7 +86,7 @@
         out.push(box(id, x, base, y, w, ins ? 1.2 : 0.2, d, ins ? C.mem : C.grey, p.type === 'pop' ? { alpha: 0.55 } : {})); top = base + 1.2;
       } else if (p.type === 'pcie16' || p.type === 'pcie1') {
         flat(11, C.black); out.push(box(id, x + 1, 11, y + d / 2 - 1, w - 2, 0.4, 2, C.gold)); top = 11.4;
-        if (p.type === 'pcie16' && ins) { standingCard(out, id, x, y, w, d, info.tgpOf(ins.gpuId) || 0); top = 116; }
+        if (p.type === 'pcie16' && ins) { standingCard(out, id, x, y, w, d, info.tgpOf(ins.gpuId) || 0, { cooler: info.gpuCooler !== false }); top = 116; }
       } else if (p.type === 'm2') {
         out.push(box(id, x, 0, y + d * 0.2, 4, 4, d * 0.6, C.black)); top = 4;
         if (ins) { out.push(box(id, x + 3, 2, y + 0.5, w - 4, 0.8, d - 1, C.ssd)); chipRow(out, id, x + 8, 2.8, y + 2, w - 14, d - 4, 3, 1.3, C.black); top = 4.1; }
@@ -95,19 +120,23 @@
     });
     // ブラケット(左端の金属板)
     const thick = Math.max(12, cooler.slots * 20.32);
-    out.push(box('bracket', -3, -PCB_T - 2, -4, 1.5, thick + 6, H + 10, C.metal, { mat: 'metal' }));
+    if (o.bracket !== false) out.push(box('bracket', -3, -PCB_T - 2, -4, 1.5, thick + 6, H + 10, C.metal, { mat: 'metal' }));
     if (o.cooler !== false) {
       const len = Math.max(L, cooler.lengthMm); const wid = Math.max(H, cooler.widthMm);
       const base = 12; const finTop = thick - 6;
-      out.push(box('base', 4, base, 2, L - 8, 3, H - 8, C.metal, { mat: 'metal' }));
+      const sink = o.heatsink !== false; const shroud = o.shroud !== false; const fanOn = o.fans !== false;
+      if (sink) out.push(box('base', 4, base, 2, L - 8, 3, H - 8, C.metal, { mat: 'metal' }));
       const fins = Math.max(6, Math.round((len - 12) / 7));
-      for (let i = 0; i < fins; i++) out.push(box('fins', 6 + i * (len - 12) / fins, base + 3, 4, 1.4, Math.max(2, finTop - base - 3), wid - 10, C.grey, { mat: 'metal' }));
+      for (let i = 0; sink && i < fins; i++) out.push(box('fins', 6 + i * (len - 12) / fins, base + 3, 4, 1.4, Math.max(2, finTop - base - 3), wid - 10, C.grey, { mat: 'metal' }));
       // 外枠(シュラウド): 上面はファンの穴の代わりに半透明
+      if (shroud) {
       out.push(box('shroud', 0, finTop, 0, len, 1, wid, C.dark, { alpha: cooler.kind === 'liquid' ? 1 : 0.28 }));
       out.push(box('shroud', 0, base, -1.5, len, finTop - base + 1, 1.5, C.dark));
       out.push(box('shroud', 0, base, wid, len, finTop - base + 1, 1.5, C.dark));
       out.push(box('shroud', len, base, -1.5, 1.5, finTop - base + 1, wid + 3, C.dark));
-      if (cooler.kind === 'blower') out.push(cyl('fan', len * 0.78, finTop + 1, wid / 2, Math.min(wid * 0.36, 36), 3, C.black, { blades: 21 }));
+      }
+      if (!fanOn) { /* ファンを描かない */ }
+      else if (cooler.kind === 'blower') out.push(cyl('fan', len * 0.78, finTop + 1, wid / 2, Math.min(wid * 0.36, 36), 3, C.black, { blades: 21 }));
       else if (cooler.kind === 'liquid') { [wid * 0.35, wid * 0.65].forEach((zz) => out.push(cyl('hose', len + 14, base + 4, zz, 5, 14, C.black))); }
       else { const n = Math.max(1, cooler.fans); const r = Math.min(wid * 0.44, len / n / 2 * 0.9); for (let i = 0; i < n; i++) out.push(cyl('fan', len * (i + 0.5) / n, finTop + 1, wid / 2, r, 3, C.black, { blades: 11 })); }
     }

@@ -297,6 +297,11 @@
     // 基板の裏面の接点(LGA のランドを模した金色の四角。下から見たときに見える。個数は基板の大きさから決める模式で、実機のピン配置ではない)
     landGrid(sub).forEach((l) => opaque.box(l.x0, -sub.thickness - LAND_H, l.z0, l.x1, -sub.thickness, l.z1, withA(COL.capGold), MAT.GOLD, { top: false, bottom: true }));
 
+    // 向きの目印(1 番ピン側の金色の三角)と位置合わせの点。基板の角に置く(模式)
+    const tri = Math.min(1.8, sub.w * 0.05, sub.d * 0.05); const tx = sub.x0 + tri * 0.35; const tz = sub.z1 - tri * 0.35;
+    opaque.quad([tx, 0.012, tz], [tx + tri, 0.012, tz], [tx + tri * 0.12, 0.012, tz - tri * 0.88], [tx, 0.012, tz - tri], [0, 1, 0], withA(COL.capGold), MAT.GOLD);
+    [[sub.x1 - tri * 0.6, sub.z0 + tri * 0.6], [sub.x1 - tri * 0.6, sub.z1 - tri * 0.6]].forEach((p) => opaque.box(p[0] - tri * 0.14, 0, p[1] - tri * 0.14, p[0] + tri * 0.14, 0.015, p[1] + tri * 0.14, withA(COL.capGold), MAT.GOLD));
+
     dies.forEach((die) => {
       const lift = lifts[die.id] || 0;
       const dTop = (die.underlay === true ? underTop : dieTop) + lift;
@@ -378,7 +383,10 @@
       const wt = Math.min(ihs.wall, (ihs.x1 - ihs.x0) / 3, (ihs.z1 - ihs.z0) / 3);
       const yp = ihsTop - IHS_PLATE_T;
       const wf = { top: false, bottom: false };
-      target.box(ihs.x0, yp, ihs.z0, ihs.x1, ihsTop, ihs.z1, col, MAT.IHS, { bottom: true });
+      // 蓋は 2 段(外周のつば + 一段高い中央の面。模式)
+      const ym = yp + IHS_PLATE_T * 0.55; const inset = Math.min(1.4, (ihs.x1 - ihs.x0) * 0.07, (ihs.z1 - ihs.z0) * 0.07);
+      target.box(ihs.x0, yp, ihs.z0, ihs.x1, ym, ihs.z1, col, MAT.IHS, { bottom: true });
+      target.box(ihs.x0 + inset, ym, ihs.z0 + inset, ihs.x1 - inset, ihsTop, ihs.z1 - inset, col, MAT.IHS);
       target.box(ihs.x0, 0, ihs.z0, ihs.x1, yp, ihs.z0 + wt, col, MAT.IHS, wf);
       target.box(ihs.x0, 0, ihs.z1 - wt, ihs.x1, yp, ihs.z1, col, MAT.IHS, wf);
       target.box(ihs.x0, 0, ihs.z0 + wt, ihs.x0 + wt, yp, ihs.z1 - wt, col, MAT.IHS, wf);
