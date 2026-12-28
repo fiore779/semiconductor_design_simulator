@@ -152,7 +152,7 @@
     "CPU の PCIe は最大 ${1} レーン(PCIe ${2}。${3} 公式[公表]。チップセット側のレーンは含みません)": "The CPU supports up to ${1} PCIe lanes (PCIe ${2}; ${3} official [published]; chipset lanes not included)",
     "平面図": "Top view",
     "3D 表示": "3D view",
-    "ドラッグで回転、右ドラッグで移動、ホイール・ピンチで拡大縮小、部品のクリックで選択。高さと形は模式です。": "Drag to rotate, right-drag to pan, wheel or pinch to zoom, click a part to select it. Heights and shapes are schematic.",
+    "部品はドラッグで移動、何もない所のドラッグで回転、右ドラッグで視点の移動、ホイール・ピンチで拡大縮小。選んだ部品は R で回転・Delete で削除・Shift+矢印で 5mm 移動できます。高さと形は模式です。": "Drag a part to move it; drag empty space to rotate; right-drag to pan; wheel or pinch to zoom. For the selected part: R rotates, Delete removes, Shift+arrows move 5 mm. Heights and shapes are schematic.",
     "基板の 3D 表示(模式図)": "3D view of the board (schematic)",
     "✗ WebGL が使えないので 3D 表示はできません。": "✗ 3D view is unavailable because WebGL cannot be used.",
     "カードの 3D 表示": "3D view of the card",

@@ -127,21 +127,34 @@
       });
       return best;
     }
+    // 画面の点 → 基板の上面(y = 0)の位置。真横から見ていて交わらないときは null
+    function ground(x, y) {
+      const z = size(); const ray = G.screenRay(cam, z.w / z.h, x / z.w * 2 - 1, 1 - y / z.h * 2); if (!ray || ray.d[1] > -0.02) return null;
+      const t = -ray.o[1] / ray.d[1]; return { x: ray.o[0] + ray.d[0] * t, z: ray.o[2] + ray.d[2] * t };
+    }
+    const cancelPart = () => { if (drag && drag.part && drag.moved && handlers.onDragCancel) handlers.onDragCancel(); };
     cv.addEventListener('pointerdown', (e) => {
       e.preventDefault(); cv.focus({ preventScroll: true }); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 無視 */ }
       const p = pos(e); pts.set(e.pointerId, p);
-      if (pts.size === 2) { const a = Array.from(pts.values()); pinch = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); drag = null; return; }
+      if (pts.size === 2) { const a = Array.from(pts.values()); pinch = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); cancelPart(); drag = null; return; }
       drag = { x: p.x, y: p.y, sx: p.x, sy: p.y, moved: false, pan: e.button === 1 || e.button === 2 || e.shiftKey };
+      // 部品の上から左ドラッグを始めたら、カメラではなく部品を動かす
+      if (!drag.pan && cam && handlers && handlers.canDrag) { const id = pick(p.x, p.y); const g = id && handlers.canDrag(id) ? ground(p.x, p.y) : null; if (g) { drag.part = id; drag.from = g; } }
     });
     cv.addEventListener('pointermove', (e) => {
       if (!pts.has(e.pointerId)) return; const p = pos(e); pts.set(e.pointerId, p);
       if (pts.size === 2) { const a = Array.from(pts.values()); const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); if (d > 1 && pinch > 1) move((c) => G.zoom(c, pinch / d)); pinch = d; return; }
       if (!drag) return; if (!drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) < 3) return;
-      drag.moved = true; const dx = p.x - drag.x; const dy = p.y - drag.y; drag.x = p.x; drag.y = p.y;
+      drag.moved = true;
+      if (drag.part) { const g = ground(p.x, p.y); if (g) handlers.onDrag(drag.part, g.x - drag.from.x, g.z - drag.from.z); return; }
+      const dx = p.x - drag.x; const dy = p.y - drag.y; drag.x = p.x; drag.y = p.y;
       move((c) => (drag.pan ? G.pan(c, dx, dy, size().h, bounds) : G.orbit(c, dx, dy)));
     });
     const up = (e) => {
-      if (!pts.delete(e.pointerId)) return; const d = drag; drag = null;
+      if (!pts.delete(e.pointerId)) return;
+      if (e.type === 'pointercancel') cancelPart();
+      const d = drag; drag = null;
+      if (d && d.part && d.moved) { if (e.type === 'pointerup') handlers.onDrop(d.part); return; }
       if (d && !d.moved && e.type === 'pointerup' && cam && handlers && handlers.onPick) handlers.onPick(pick(d.sx, d.sy));
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -149,6 +162,7 @@
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
     cv.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (handlers && handlers.onKey && handlers.onKey(e)) { e.preventDefault(); e.stopPropagation(); return; }
       const rot = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, -15], ArrowDown: [0, 15] }[e.key];
       if (rot) move((c) => G.orbit(c, rot[0], rot[1]));
       else if (e.key === '+' || e.key === '=') move((c) => G.zoom(c, 0.85));

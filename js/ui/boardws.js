@@ -38,7 +38,7 @@
     const psu = h('input', { id: 'bd-psu', type: 'number', min: '1', max: String(B().MAX_PSU), step: '1', style: 'width:6em', onchange: (e) => { const v = Number(e.target.value); const n = Object.assign({}, board); if (v >= 1 && v <= B().MAX_PSU) n.psuW = v; else delete n.psuW; commit(n); render(); } });
     const b2 = h('button', { type: 'button', class: 'btn', id: 'bd-view2d', 'aria-pressed': 'true', onclick: () => setView(false) }, '平面図');
     const b3 = h('button', { type: 'button', class: 'btn', id: 'bd-view3d', 'aria-pressed': 'false', onclick: () => setView(true) }, '3D 表示');
-    const box3 = h('div', { id: 'bd-3d', hidden: 'hidden' }); const note3 = h('p', { class: 'note small', id: 'bd-3dnote', hidden: 'hidden', text: 'ドラッグで回転、右ドラッグで移動、ホイール・ピンチで拡大縮小、部品のクリックで選択。高さと形は模式です。' });
+    const box3 = h('div', { id: 'bd-3d', hidden: 'hidden' }); const note3 = h('p', { class: 'note small', id: 'bd-3dnote', hidden: 'hidden', text: '部品はドラッグで移動、何もない所のドラッグで回転、右ドラッグで視点の移動、ホイール・ピンチで拡大縮小。選んだ部品は R で回転・Delete で削除・Shift+矢印で 5mm 移動できます。高さと形は模式です。' });
     const gcChk = h('input', { type: 'checkbox', id: 'bd-gpucooler', checked: 'checked', onchange: (e) => { gpuCooler = e.target.checked; draw3d(); } });
     const gcLab = h('label', { class: 'gd-check', id: 'bd-gpucooler-l', hidden: 'hidden' }, gcChk, ' グラフィックボードの冷却器を表示');
     els = { gcLab, b2, b3, box3, note3, tpl: tpl.el, form: form.el, wI, hI, psu, svg, props, result };
@@ -58,18 +58,41 @@
   }
 
   // ---- 3D 表示 ----
+  // 3D のまま編集する: 部品をドラッグして動かす・R で回転・Delete で外す・Shift+矢印で移動(矢印だけは視点の回転)
+  let drag3 = null;
+  const partOf = (id) => board.parts.find((p) => p.id === id);
+  const handlers3d = {
+    onPick: (id) => { selected = id && partOf(id) ? id : null; render(); },
+    canDrag: (id) => !!partOf(id),
+    onDrag: (id, dx, dz) => {
+      if (!drag3) { const p = partOf(id); if (!p) return; drag3 = { id, x: p.x, y: p.y }; selected = id; drawProps(); }
+      drag3.board = B().update(board, id, { x: drag3.x + dx, y: drag3.y + dz }); draw3d(drag3.board);
+    },
+    onDrop: () => { const d = drag3; drag3 = null; if (d && d.board) commit(d.board); render(); },
+    onDragCancel: () => { drag3 = null; render(); },
+    onKey: (e) => {
+      const p = selected && partOf(selected); if (!p) return false;
+      const mv = e.shiftKey && { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key];
+      if (mv) commit(B().update(board, p.id, { x: p.x + mv[0], y: p.y + mv[1] }));
+      else if (e.key === 'r' || e.key === 'R') commit(B().update(board, p.id, { rot: p.rot === 90 ? 0 : 90 }));
+      else if (e.key === 'Delete' || e.key === 'Backspace') { selected = null; commit(B().remove(board, p.id)); }
+      else return false;
+      return true;
+    },
+  };
   function setView(on3) {
     view3d = on3;
-    if (on3 && !v3) { v3 = root.SDS.render.box3d.create(els.box3, { onPick: (id) => { selected = id && board.parts.some((p) => p.id === id) ? id : null; render(); } }); if (!v3) { view3d = false; notify('✗ WebGL が使えないので 3D 表示はできません。', 'err'); } }
+    if (on3 && !v3) { v3 = root.SDS.render.box3d.create(els.box3, handlers3d); if (!v3) { view3d = false; notify('✗ WebGL が使えないので 3D 表示はできません。', 'err'); } }
     els.svg.style.display = view3d ? 'none' : ''; els.box3.hidden = !view3d; els.note3.hidden = !view3d; els.gcLab.hidden = !view3d;
     els.b2.setAttribute('aria-pressed', String(!view3d)); els.b3.setAttribute('aria-pressed', String(view3d));
     render();
   }
-  function draw3d() {
+  function draw3d(preview) {
     if (!view3d || !v3) return;
+    const shown = preview || board;
     const gpus = root.SDS_DATA.gpus;
-    const sc = root.SDS.render.scene3d.boardScene(board, { sizeOf: (p) => B().sizeOf(p), parts: D().parts, tgpOf: (id) => (gpus.find((g) => g.id === id) || {}).tgpW, gpuCooler });
-    sc.labels.forEach((l) => { const p = board.parts.find((x) => x.id === l.part); if (p) l.text = partLabel(p); });
+    const sc = root.SDS.render.scene3d.boardScene(shown, { sizeOf: (p) => B().sizeOf(p), parts: D().parts, tgpOf: (id) => (gpus.find((g) => g.id === id) || {}).tgpW, gpuCooler });
+    sc.labels.forEach((l) => { const p = shown.parts.find((x) => x.id === l.part); if (p) l.text = partLabel(p); });
     v3.setScene(sc, `${board.w}x${board.h}`, '基板の 3D 表示(模式図)', selected);
   }
 
