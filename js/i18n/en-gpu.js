@@ -71,11 +71,8 @@
     'iGPU のメモリ帯域は CPU と共有です。ここでは理論値で、GPU が実際に使える分は小さくなります(その差は iGPU の u に含まれます)。': 'The iGPU shares its memory bandwidth with the CPU. The value here is theoretical; what the GPU can actually use is smaller (that gap is absorbed in the iGPU u).'
   });
   root.I18N.add({
-    "${1}から写した配置です(位置は目測の推定。画像は同梱していません)。寸法 ${2} × ${3} mm は二次資料の値です。ダイ全体は SM ${4} 個で、この製品で有効なのは ${5} 個です(どれが無効かは分かりません)": "Layout traced from ${1} (positions are visual estimates; the image is not bundled). The ${2} × ${3} mm size is from a secondary source. The full die has ${4} SMs; ${5} are enabled in this product (which ones are disabled is unknown)",
-    "${1}から写した配置です(位置は目測の推定。画像は同梱していません)。寸法 ${2} × ${3} mm は二次資料の値です。この製品はダイの SM ${4} 個がすべて有効です": "Layout traced from ${1} (positions are visual estimates; the image is not bundled). The ${2} × ${3} mm size is from a secondary source. All ${4} SMs on the die are enabled in this product",
     "Kurnal Insights の AD103 ダイショット注釈": "the Kurnal Insights AD103 die shot annotations",
     "Kurnal Insights の AD102 ダイショット注釈": "the Kurnal Insights AD102 die shot annotations",
-    "ダイ上の SM は ${1} 個(製品ではダイ全体の ${2} 個のうち ${3} 個が有効。このグループで有効な数は分かりません)": "${1} SMs on the die (the product enables ${3} of ${2}; the number enabled in this group is unknown)",
     "64bit 分のメモリコントローラ(注釈の表記)": "64-bit memory controller (as annotated)",
     "ダイ全体で ${1}MiB(注釈の値)。製品で有効な容量は一部のことがあります。スコアのモデルには入れていません": "${1} MiB on the full die (annotated value). A product may enable only part of it. Not used by the score model",
     "ダイ上の数と、製品で有効な数は違うことがあります": "The number on the die may differ from the number enabled in the product",
@@ -89,5 +86,22 @@
     "AV1 エンコード/デコード(注釈は「?」付き)": "AV1 encode/decode (marked \"?\" in the source)",
     "ダミー領域・NVLink(注釈は「?」付き)": "Dummy area / NVLink (marked \"?\" in the source)",
     "ダミー領域": "Dummy area"
+  });
+  root.I18N.add({
+    "${1}から写した配置です(位置は目測の推定。画像は同梱していません)。": "Layout traced from ${1} (positions are visual estimates; the image is not bundled).",
+    "寸法 ${1} × ${2} mm は二次資料の値です。": "The ${1} × ${2} mm size is from a secondary source.",
+    "寸法 ${1} × ${2} mm は、面積 ${3} mm² と画像の縦横比からの推定です。": "The ${1} × ${2} mm size is estimated from the ${3} mm² area and the aspect ratio of the image.",
+    "この製品はダイの ${1} ${2} 個がすべて有効です。": "All ${2} ${1}s on the die are enabled in this product.",
+    "ダイ全体は ${1} ${2} 個で、この製品で有効なのは ${3} 個です(どれが無効かは分かりません)。": "The full die has ${2} ${1}s; ${3} are enabled in this product (which ones are disabled is unknown).",
+    "ダイ上のメモリ PHY は ${1} 本で、この製品が使うのは ${2} 本です(どれかは分かりません)。": "The die has ${1} memory PHYs and this product uses ${2} (which ones is unknown).",
+    "CU の並びは、注釈にある左上の Shader Engine をほかの 3 基にも当てた推定です。": "The CU arrangement is estimated by applying the annotated top-left Shader Engine to the other three.",
+    "ダイ上の ${1} は ${2} 個(製品ではダイ全体の ${3} 個のうち ${4} 個が有効。このグループで有効な数は分かりません)": "${2} ${1}s on the die (the product enables ${4} of ${3}; the number enabled in this group is unknown)",
+    "High Yield の Navi 48 解析画像": "High Yield's Navi 48 analysis image",
+    "Infinity Cache とメモリコントローラ(注釈の表記。容量はスコアのモデルに入れていません)": "Infinity Cache and memory controller (as annotated; capacity is not used by the score model)",
+    "容量は注釈に書かれていません": "The annotation does not give the capacity",
+    "L2 キャッシュ・コマンド処理": "L2 cache / command processing",
+    "Infinity Cache・メモリコントローラ": "Infinity Cache / memory controller",
+    "表示出力(4 本)": "Display outputs (4)",
+    "表示エンジン・制御・その他": "Display engine, control, misc."
   });
 })(typeof window !== 'undefined' ? window : globalThis);

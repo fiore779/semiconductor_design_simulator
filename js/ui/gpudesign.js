@@ -6,7 +6,7 @@
   const COL = { mem: '#7a5fa8', io: '#6b7a85', l2: '#c9922e', gpc: '#2f6f9f', unit: '#7fb8dc', mc: '#4f8a78' };
   // 模式図を SVG にする(ダイの外形・ブロック)。ブロックをクリック/Enter で選択(opts.onSelect)。選択中は枠を強調。幅 opts.width(既定 520)
   function dieSvg(fp, opts) {
-    const o = opts || {}; const pad = 4; const sc = (o.width || 520) / fp.widthMm; const w = fp.widthMm * sc; const hh = fp.heightMm * sc;
+    const o = opts || {}; const pad = 4; const sc = Math.min((o.width || 520) / fp.widthMm, 560 / fp.heightMm); const w = fp.widthMm * sc; const hh = fp.heightMm * sc; // 縦長のダイは高さ 560px まで
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `${-pad} ${-pad} ${w + 2 * pad} ${hh + 2 * pad}`); svg.setAttribute('width', String(Math.round(w + 2 * pad))); svg.style.maxWidth = '100%'; svg.style.height = 'auto'; svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', 'GPU ダイの模式図(ブロックを選ぶと詳細が出ます)'); svg.setAttribute('id', 'gd-svg');
     const rc = (b, fill, stroke, title, selectable) => {
       const r = document.createElementNS(NS, 'rect'); r.setAttribute('x', String(b.x * sc)); r.setAttribute('y', String(b.y * sc)); r.setAttribute('width', String(Math.max(0, b.w * sc))); r.setAttribute('height', String(Math.max(0, b.h * sc))); r.setAttribute('fill', fill);
@@ -240,7 +240,8 @@
       const am = ev.area ? ev.area.areaMm2 : ev.baseArea ? ev.baseArea.areaMm2 : null; const fpn = GD.floorplan(design, am);
       dieBox.appendChild(h('h4', { text: 'ダイの模式図' + (am ? `(約 ${fmt(fpn.widthMm, 1)} × ${fmt(fpn.heightMm, 1)} mm・${fmt(fpn.photo ? fpn.widthMm * fpn.heightMm : am, 0)} mm²)` : '(寸法は仮)') }));
       dieBox.appendChild(dieSvg(fpn, { width: o.dieWidth || 520, selected, onSelect: (id) => { selected = id; renderDieOnly(ev, fpn); } }));
-      dieBox.appendChild(h('p', { class: 'small', text: fpn.note + (fpn.photo ? '' : `。${fpn.groupName} ${fpn.groups}・メモリ ${fpn.memCtrl} ブロック`) }));
+      if (fpn.photo) fpn.notes.forEach((t) => dieBox.appendChild(h('p', { class: 'small', text: t })));
+      else dieBox.appendChild(h('p', { class: 'small', text: fpn.note + `。${fpn.groupName} ${fpn.groups}・メモリ ${fpn.memCtrl} ブロック` }));
       renderBoard(ev); renderBoardView(fpn); renderCard(ev, fpn); renderHistory(); emit();
     }
     // 設計を作る前: 左で選んでいる GPU を再現したカードを出す(設計・履歴には入れない)

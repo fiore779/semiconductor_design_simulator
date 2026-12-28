@@ -160,10 +160,15 @@
   function floorplan(d, areaMm2) {
     // ダイショットの配置がある GPU(構成を変えていないとき)は、それを使う
     const plan = DP && DP.find(d);
-    if (plan) return { widthMm: plan.widthMm, heightMm: plan.heightMm, areaKnown: true, photo: true, blocks: DP.build(plan), groups: DP.gpcsOf(plan).length, memCtrl: plan.mem.length, l2MiB: plan.l2MiB, groupName: 'GPC', dieUnits: plan.dieUnits,
-      note: Math.round(d.units) === plan.dieUnits
-        ? `${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。この製品はダイの SM ${plan.dieUnits} 個がすべて有効です`
-        : `${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。ダイ全体は SM ${plan.dieUnits} 個で、この製品で有効なのは ${Math.round(d.units)} 個です(どれが無効かは分かりません)` };
+    if (plan) {
+      const used = Math.round(d.units); const nM = d.busBits / 32; const unit = plan.unitName || 'SM';
+      const notes = [`${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。`,
+        plan.sizeFromArea ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と画像の縦横比からの推定です。` : `寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。`,
+        used === plan.dieUnits ? `この製品はダイの ${unit} ${plan.dieUnits} 個がすべて有効です。` : `ダイ全体は ${unit} ${plan.dieUnits} 個で、この製品で有効なのは ${used} 個です(どれが無効かは分かりません)。`];
+      if (plan.mem.length > nM) notes.push(`ダイ上のメモリ PHY は ${plan.mem.length} 本で、この製品が使うのは ${nM} 本です(どれかは分かりません)。`);
+      if (plan.mirrored) notes.push('CU の並びは、注釈にある左上の Shader Engine をほかの 3 基にも当てた推定です。');
+      return { widthMm: plan.widthMm, heightMm: plan.heightMm, areaKnown: true, photo: true, blocks: DP.build(plan), groups: DP.gpcsOf(plan).length, memCtrl: nM, l2MiB: plan.l2MiB, groupName: plan.groupName || 'GPC', dieUnits: plan.dieUnits, notes, note: notes.join('') };
+    }
     const U = UNIT[d.uarch]; const known = typeof areaMm2 === 'number' && areaMm2 > 0;
     const A = known ? areaMm2 : 100; const aspect = 1.15; const H = Math.sqrt(A / aspect); const W = A / H;
     const units = Math.max(1, Math.round(d.units)); const gs = U ? GROUP_SIZE[U.brand] : 12;
@@ -217,7 +222,7 @@
       lines.push(unitName + ' 1 個 = シェーダー ' + d.perUnit + ' 本');
       lines.push('1 ' + unitName + ' あたりの演算量 ' + (d.perUnit * 2 * d.boostMHz / 1e6).toFixed(3) + ' TFLOPS(クロック ' + d.boostMHz + 'MHz)');
     } else if (b.kind === 'gpc' && fp.photo) {
-      lines.push('ダイ上の SM は ' + b.units + ' 個(製品ではダイ全体の ' + fp.dieUnits + ' 個のうち ' + Math.round(d.units) + ' 個が有効。このグループで有効な数は分かりません)');
+      lines.push('ダイ上の ' + unitName + ' は ' + b.units + ' 個(製品ではダイ全体の ' + fp.dieUnits + ' 個のうち ' + Math.round(d.units) + ' 個が有効。このグループで有効な数は分かりません)');
     } else if (b.kind === 'gpc') {
       lines.push(unitName + ' ' + b.units + ' 個 = シェーダー ' + b.units * d.perUnit + ' 本');
       lines.push('演算量 ' + (b.units * d.perUnit * 2 * d.boostMHz / 1e6).toFixed(2) + ' TFLOPS(全体の ' + (b.units / Math.max(1, Math.round(d.units)) * 100).toFixed(0) + '%)');
@@ -227,7 +232,9 @@
       lines.push('メモリチャネル 1 本 = 32bit・' + d.rateGbps.toFixed(2) + ' Gbps → ' + per.toFixed(1) + ' GB/s(全体 ' + ev.bwGBs.toFixed(0) + ' GB/s の 1/' + ch + ')');
       if (board) { const GB = root.SDS.model.gpuboard; const bev = GB ? GB.evaluate(board, d, ev) : null; if (bev && bev.ok) lines.push(board.memType + ' ' + board.chipGB + 'GB を ' + (board.clamshell ? '2 チップ(クラムシェル)' : '1 チップ') + ' → このチャネルの容量 ' + board.chipGB * (board.clamshell ? 2 : 1) + 'GB(全体 ' + bev.vramGB + 'GB)'); }
     } else if (b.kind === 'mc') {
-      lines.push('64bit 分のメモリコントローラ(注釈の表記)');
+      lines.push(/Infinity/.test(b.label) ? 'Infinity Cache とメモリコントローラ(注釈の表記。容量はスコアのモデルに入れていません)' : '64bit 分のメモリコントローラ(注釈の表記)');
+    } else if (b.kind === 'l2' && fp.photo && !fp.l2MiB) {
+      lines.push('容量は注釈に書かれていません');
     } else if (b.kind === 'l2' && fp.photo) {
       lines.push('ダイ全体で ' + fp.l2MiB + 'MiB(注釈の値)。製品で有効な容量は一部のことがあります。スコアのモデルには入れていません');
     } else if (b.kind === 'l2') {

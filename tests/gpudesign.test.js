@@ -203,3 +203,16 @@ test('ダイショットの配置(AD103): 4080・4080 SUPER・4070 Ti SUPER。AD
   });
   assert.ok(!GD.floorplan(GD.create({ mode: 'reproduce', base: 'nv-rtx4070ti' }, all).design, 294.5).photo);
 });
+
+test('ダイショットの配置(Navi 48): RX 9070 XT・9070・9070 GRE。GRE は PHY 8 本中 6 本', () => {
+  const eps = 1e-6;
+  [['amd-rx9070xt', 64, 8], ['amd-rx9070', 56, 8], ['amd-rx9070gre', 48, 6]].forEach(([id, units, ch]) => {
+    const d = GD.create({ mode: 'reproduce', base: id }, all).design; assert.strictEqual(Math.round(d.units), units, id);
+    const f = GD.floorplan(d, 356.5); assert.ok(f.photo, id); assert.strictEqual(f.groups, 4); assert.strictEqual(f.memCtrl, ch);
+    assert.strictEqual(f.blocks.filter((b) => b.kind === 'unit').length, 64); assert.strictEqual(f.blocks.filter((b) => b.kind === 'mem').length, 8);
+    assert.ok(Math.abs(f.widthMm * f.heightMm - 356.5) < 0.2);
+    f.blocks.forEach((b) => assert.ok(b.x >= -eps && b.y >= -eps && b.x + b.w <= f.widthMm + eps && b.y + b.h <= f.heightMm + eps && b.w > 0 && b.h > 0, b.id));
+    const top = f.blocks.filter((b) => b.kind !== 'unit'); top.forEach((a, i) => top.slice(i + 1).forEach((b) => assert.ok(a.x + a.w <= b.x + eps || b.x + b.w <= a.x + eps || a.y + a.h <= b.y + eps || b.y + b.h <= a.y + eps, a.id + ' ' + b.id)));
+    f.blocks.filter((b) => b.kind === 'unit').forEach((u) => { const g = f.blocks.find((b) => b.id === u.parent); assert.ok(u.x >= g.x - eps && u.y >= g.y - eps && u.x + u.w <= g.x + g.w + eps && u.y + u.h <= g.y + g.h + eps, u.id); });
+  });
+});

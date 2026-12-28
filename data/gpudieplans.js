@@ -5,6 +5,9 @@
 // AD103: 同「NVIDIA AD103 (RTX 4080)」https://kurnal-insights.com/en/dieshot/nvidia-ad103/ (2026-12-28 参照)。
 //   寸法 24.76 × 15.59 mm・386.01 mm² は同ページの値 [二次]。注釈画像(8723×5499)から目測 [推定]。ダイの範囲は x 3〜1036・y 83〜735。
 // AD104(RTX 4070 系の一部)は同サイトに掲載がないので持たない(概念図のまま)。
+// Navi 48: High Yield の解析画像(X の投稿 https://x.com/highyieldYT/status/1895504033701584952 。ユーザー提供。2026-12-28 参照。658×808)。
+//   画像内の表記: 356.5 mm²・53.9bn トランジスタ・TSMC N4P [二次]。幅と高さは画像の表示がないので、面積と画像の縦横比から 13.50 × 26.42 mm と置いた [推定]。
+//   位置は画像を拡大表示して目測 [推定]。ダイの範囲は x 405〜638・y 181〜637。CU の並びは注釈のある左上の Shader Engine をほかにも当てた。
 (function (root) {
   'use strict';
   const PLANS = {
@@ -35,6 +38,24 @@
         ['dummy2', 'ダミー領域', '', [215, 770, 268, 805]],
       ],
     },
+    'Navi 48': {
+      skus: { 'amd-rx9070xt': 64, 'amd-rx9070': 56, 'amd-rx9070gre': 48 }, uarch: 'RDNA 4', busBits: 256, skuBus: { 'amd-rx9070gre': 192 }, dieUnits: 64, unitName: 'CU', groupName: 'Shader Engine',
+      widthMm: 13.5, heightMm: 26.42, box: [405, 181, 638, 637], sizeFromArea: 356.5, mirrored: true,
+      source: 'High Yield の Navi 48 解析画像',
+      mem: [[411, 182, 521, 196], [523, 182, 633, 196], [624, 261, 638, 361], [624, 388, 638, 489], [624, 497, 638, 598], [405, 497, 419, 598], [405, 388, 419, 488], [405, 261, 419, 361]],
+      gpcs: [[448, 201, 521, 333, 449, 486, 203], [523, 201, 596, 333, 524, 561, 203], [447, 433, 521, 564, 449, 486, 458], [523, 433, 596, 564, 524, 561, 458]].map(([x0, y0, x1, y1, ax, bx, top], n) => ({
+        box: [x0, y0, x1, y1], tag: 'SE' + (n + 1),
+        // Dual CU 8 個(2 列 × 4 段)を、それぞれ上下 2 つの CU に分ける
+        cells: [].concat(...[0, 1, 2, 3].map((r) => [ax, bx].map((x) => [x, top + r * 26.7, x + 34, top + r * 26.7 + 24]))).reduce((a, [a0, b0, a1, b1]) => a.concat([[a0, b0, a1, (b0 + b1) / 2 - 0.5], [a0, (b0 + b1) / 2 + 0.5, a1, b1]]), []),
+      })),
+      l2: [[448, 336, 596, 431]], l2Label: 'L2 キャッシュ・コマンド処理', l2Tag: 'L2',
+      mc: [[406, 199, 445, 255], [598, 199, 636, 255], [424, 265, 441, 582], [603, 265, 619, 582]], mcLabel: 'Infinity Cache・メモリコントローラ',
+      io: [
+        ['pcie', 'PCIe 5.0 x16', 'PCIe', [410, 621, 505, 636]],
+        ['disp', '表示出力(4 本)', 'DP', [583, 621, 629, 636]],
+        ['misc', '表示エンジン・制御・その他', '', [424, 585, 619, 618]],
+      ],
+    },
     AD103: {
       skus: { 'nv-rtx4080': 76, 'nv-rtx4080s': 80, 'nv-rtx4070tis': 66 }, uarch: 'Ada', busBits: 256, dieUnits: 80, l2MiB: 64,
       widthMm: 24.76, heightMm: 15.59, box: [3, 83, 1036, 735],
@@ -61,7 +82,7 @@
   };
   // 設計に使える配置(SKU・世代・ユニット数・バス幅が一致するときだけ)。無ければ null
   function find(d) {
-    return Object.keys(PLANS).map((id) => Object.assign({ id }, PLANS[id])).find((p) => p.skus[d.baseId] === Math.round(d.units) && p.uarch === d.uarch && d.busBits === p.busBits) || null;
+    return Object.keys(PLANS).map((id) => Object.assign({ id }, PLANS[id])).find((p) => p.skus[d.baseId] === Math.round(d.units) && p.uarch === d.uarch && d.busBits === ((p.skuBus || {})[d.baseId] || p.busBits)) || null;
   }
   // GPC の一覧。AD102 は 6 列 × 上下 2 段の格子(gpcX・gpcY)で持つ
   const gpcsOf = (p) => p.gpcs || [].concat(...p.gpcY.map((gy, row) => p.gpcX.map((gx) => ({ box: [gx[0], gy[0], gx[1], gy[1]], cols: 2, tpcRows: p.tpcRows[row] }))));
@@ -69,14 +90,17 @@
     const [X0, Y0, X1, Y1] = p.box; const sx = p.widthMm / (X1 - X0); const sy = p.heightMm / (Y1 - Y0);
     const rect = (id, kind, label, r, more) => Object.assign({ id, kind, label, x: (r[0] - X0) * sx, y: (r[1] - Y0) * sy, w: (r[2] - r[0]) * sx, h: (r[3] - r[1]) * sy }, more);
     const blocks = p.mem.map((r, i) => rect('mem' + i, 'mem', 'メモリ ' + (i + 1), r));
-    p.mc.forEach((r, i) => blocks.push(rect('mc' + i, 'mc', 'メモリコントローラ(64bit)', r)));
-    p.l2.forEach((r, i) => blocks.push(rect('l2' + (i ? '-' + i : ''), 'l2', 'L2 キャッシュ', r, i ? {} : { tag: 'L2 ' + p.l2MiB + 'MiB' })));
+    p.mc.forEach((r, i) => blocks.push(rect('mc' + i, 'mc', p.mcLabel || 'メモリコントローラ(64bit)', r)));
+    p.l2.forEach((r, i) => blocks.push(rect('l2' + (i ? '-' + i : ''), 'l2', p.l2Label || 'L2 キャッシュ', r, i ? {} : { tag: p.l2Tag || 'L2 ' + p.l2MiB + 'MiB' })));
     p.io.forEach(([id, label, tag, r]) => blocks.push(rect(id, 'io', label, r, tag ? { tag } : {})));
     gpcsOf(p).forEach((g, n) => {
-      const id = 'gpc' + n; const [x0, y0, x1, y1] = g.box; const w = (x1 - x0) / g.cols;
-      const rows = []; g.tpcRows.forEach(([a, b]) => { rows.push([a, (a + b) / 2]); rows.push([(a + b) / 2, b]); });
-      blocks.push(rect(id, 'gpc', 'GPC ' + (n + 1), g.box, { units: rows.length * g.cols, tag: 'GPC' + (n + 1) }));
-      let u = 0; rows.forEach(([a, b]) => { for (let c = 0; c < g.cols; c++) blocks.push(rect(id + '-u' + u++, 'unit', 'SM', [x0 + c * w + 3, a + 2, x0 + (c + 1) * w - 3, b - 2], { parent: id })); });
+      const id = 'gpc' + n; let cells = g.cells;
+      if (!cells) { // 列 × 段の格子(NVIDIA)
+        const [x0, , x1] = g.box; const w = (x1 - x0) / g.cols; const rows = []; g.tpcRows.forEach(([a, b]) => { rows.push([a, (a + b) / 2]); rows.push([(a + b) / 2, b]); });
+        cells = [].concat(...rows.map(([a, b]) => Array.from({ length: g.cols }, (_, c) => [x0 + c * w + 3, a + 2, x0 + (c + 1) * w - 3, b - 2])));
+      }
+      blocks.push(rect(id, 'gpc', (p.groupName || 'GPC') + ' ' + (n + 1), g.box, { units: cells.length, tag: g.tag || 'GPC' + (n + 1) }));
+      cells.forEach((r, u) => blocks.push(rect(id + '-u' + u, 'unit', p.unitName || 'SM', r, { parent: id })));
     });
     return blocks;
   }
