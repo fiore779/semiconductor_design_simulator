@@ -223,3 +223,14 @@ test('ダイショットの配置(GB202): RTX 5090。SM 192(有効 170)・PHY 16
   f.blocks.forEach((b) => assert.ok(b.x >= -eps && b.y >= -eps && b.x + b.w <= f.widthMm + eps && b.y + b.h <= f.heightMm + eps && b.w > 0 && b.h > 0, b.id));
   const top = f.blocks.filter((b) => b.kind !== 'unit'); top.forEach((a, i) => top.slice(i + 1).forEach((b) => assert.ok(a.x + a.w <= b.x + eps || b.x + b.w <= a.x + eps || a.y + a.h <= b.y + eps || b.y + b.h <= a.y + eps, a.id + ' ' + b.id)));
 });
+
+test('GB203 は推定図(GB202 の半分の形): RTX 5080・5070 Ti。推定と明記する', () => {
+  const eps = 1e-6;
+  [['nv-rtx5080', 84], ['nv-rtx5070ti', 70]].forEach(([id, units]) => {
+    const d = GD.create({ mode: 'reproduce', base: id }, all).design; assert.strictEqual(Math.round(d.units), units);
+    const f = GD.floorplan(d, 378); assert.ok(f.photo && f.estimate); assert.strictEqual(f.groups, 7); assert.ok(/推定図/.test(f.notes[0])); assert.ok(!/写した/.test(f.note));
+    assert.strictEqual(f.blocks.filter((b) => b.kind === 'unit').length, 84); assert.strictEqual(f.blocks.filter((b) => b.kind === 'mem').length, 8);
+    f.blocks.forEach((b) => assert.ok(b.x >= -eps && b.y >= -eps && b.x + b.w <= f.widthMm + eps && b.y + b.h <= f.heightMm + eps && b.w > 0 && b.h > 0, b.id));
+    const top = f.blocks.filter((b) => b.kind !== 'unit'); top.forEach((a, i) => top.slice(i + 1).forEach((b) => assert.ok(a.x + a.w <= b.x + eps || b.x + b.w <= a.x + eps || a.y + a.h <= b.y + eps || b.y + b.h <= a.y + eps, a.id + ' ' + b.id)));
+  });
+});

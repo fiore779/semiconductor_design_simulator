@@ -162,12 +162,12 @@
     const plan = DP && DP.find(d);
     if (plan) {
       const used = Math.round(d.units); const nM = d.busBits / 32; const unit = plan.unitName || 'SM';
-      const notes = [`${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。`,
-        plan.sizeFromArea ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と画像の縦横比からの推定です。` : `寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。`,
+      const notes = [plan.estimate ? 'このダイのダイショットはありません。GB202 の配置を半分にした形に、公表の構成を当てた推定図です。' : `${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。`,
+        plan.estimate ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と GB202 の幅からの推定です。` : plan.sizeFromArea ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と画像の縦横比からの推定です。` : `寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。`,
         used === plan.dieUnits ? `この製品はダイの ${unit} ${plan.dieUnits} 個がすべて有効です。` : `ダイ全体は ${unit} ${plan.dieUnits} 個で、この製品で有効なのは ${used} 個です(どれが無効かは分かりません)。`];
       if (plan.mem.length > nM) notes.push(`ダイ上のメモリ PHY は ${plan.mem.length} 本で、この製品が使うのは ${nM} 本です(どれかは分かりません)。`);
       if (plan.mirrored) notes.push('CU の並びは、注釈にある左上の Shader Engine をほかの 3 基にも当てた推定です。');
-      return { widthMm: plan.widthMm, heightMm: plan.heightMm, areaKnown: true, photo: true, blocks: DP.build(plan), groups: DP.gpcsOf(plan).length, memCtrl: nM, l2MiB: plan.l2MiB, groupName: plan.groupName || 'GPC', dieUnits: plan.dieUnits, notes, note: notes.join('') };
+      return { widthMm: plan.widthMm, heightMm: plan.heightMm, areaKnown: true, photo: true, estimate: !!plan.estimate, blocks: DP.build(plan), groups: DP.gpcsOf(plan).length, memCtrl: nM, l2MiB: plan.l2MiB, groupName: plan.groupName || 'GPC', dieUnits: plan.dieUnits, notes, note: notes.join('') };
     }
     const U = UNIT[d.uarch]; const known = typeof areaMm2 === 'number' && areaMm2 > 0;
     const A = known ? areaMm2 : 100; const aspect = 1.15; const H = Math.sqrt(A / aspect); const W = A / H;
@@ -236,7 +236,7 @@
     } else if (b.kind === 'l2' && fp.photo && !fp.l2MiB) {
       lines.push('容量は注釈に書かれていません');
     } else if (b.kind === 'l2' && fp.photo) {
-      lines.push('ダイ全体で ' + fp.l2MiB + 'MiB(注釈の値)。製品で有効な容量は一部のことがあります。スコアのモデルには入れていません');
+      lines.push('ダイ全体で ' + fp.l2MiB + (fp.estimate ? 'MiB(公表の構成)。' : 'MiB(注釈の値)。') + '製品で有効な容量は一部のことがあります。スコアのモデルには入れていません');
     } else if (b.kind === 'l2') {
       lines.push('キャッシュ容量のデータは持っていません(キャッシュ容量はスコアのモデルに入れていません。設計書 2026-11-28)');
     } else if (b.kind === 'io' && fp.photo) {
@@ -245,7 +245,7 @@
       if (board) { const GB = root.SDS.model.gpuboard; const bev = GB ? GB.evaluate(board, d, ev) : null; if (bev && bev.ok) lines.push('PCIe Gen' + bev.pcie.gen + ' x' + bev.pcie.lanes + ' = ' + bev.pcie.gbps.toFixed(1) + ' GB/s(片方向)'); }
       lines.push('表示・メディア・GigaThread などの内訳は持っていません');
     }
-    lines.push('模式図での大きさ ' + (b.w).toFixed(2) + ' × ' + (b.h).toFixed(2) + ' mm・ダイの ' + share(areaMm2) + (fp.photo ? '(ダイショットの注釈からの目測)' : '(概念図なので実物の面積ではありません)'));
+    lines.push('模式図での大きさ ' + (b.w).toFixed(2) + ' × ' + (b.h).toFixed(2) + ' mm・ダイの ' + share(areaMm2) + (fp.estimate ? '(GB202 の配置をもとにした推定図で、実物の面積ではありません)' : fp.photo ? '(ダイショットの注釈からの目測)' : '(概念図なので実物の面積ではありません)'));
     return { id: b.id, kind: b.kind, title, lines };
   }
 
