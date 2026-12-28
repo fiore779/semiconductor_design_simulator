@@ -20,6 +20,8 @@
 // Navi 44(推定図): ダイショットが見つからないので、Navi 48 の配置の上半分の形に公表の構成(SE 2・CU 32・128bit・199 mm²)を当てた推定(ユーザー指示)。
 // Navi 21・Navi 22: Nemez の注釈画像 https://nemez.net/die/ (GPU/RDNA2/N21_annotated.jpg・N22_annotated.jpg。2026-12-28 参照)。
 //   注釈者は「推測を含み、誤りがあり得る」と同ページに明記している。幅と高さは画像の縦横比と面積(520・335 mm²)からの推定。位置は目測 [推定]。
+// Panther Lake の 12 Xe3 GPU タイル(Arc B390): Kurnal の注釈画像。TechPowerUp の記事 https://www.techpowerup.com/347141/intel-core-ultra-series-3-panther-lake-h-die-annotated に掲載(2026-12-28 参照。1436×1200)。
+//   面積 55.19 mm² は同じ解析の値 [二次]。幅と高さは面積と画像の縦横比からの推定。位置は目測 [推定]。
 (function (root) {
   'use strict';
   // WGP の列 × Shader Array の段を、CU(1 つの WGP は CU 2 個。上下に分ける)の四角にする
@@ -204,6 +206,23 @@
         ['dispc', '表示の制御', '', [760, 505, 826, 628]],
         ['disp1', '表示出力の PHY', '', [866, 428, 912, 484]],
         ['disp2', '表示出力の PHY', '', [869, 687, 912, 806]],
+      ],
+    },
+    'PTL-12Xe': {
+      skus: { 'intel-arc-b390': 12 }, uarch: 'Xe3', busBits: 128, dieUnits: 12, unitName: 'Xe コア', groupName: 'Render Slice', l2MiB: 16, shared: true,
+      widthMm: 8.13, heightMm: 6.79, box: [32, 0, 1008, 816], sizeFromArea: 55.19,
+      source: 'Kurnal の Panther Lake GPU タイル注釈画像',
+      mem: [],
+      // 左右の Render Slice に Xe3 コア 6 個ずつ(2 列 × 3 段。段の間に固定機能)
+      gpcs: [[48, 376, [[49, 206], [208, 374]], [[50, 253], [256, 458], [586, 789]]], [668, 994, [[669, 833], [835, 992]], [[48, 251], [380, 582], [586, 789]]]].map(([x0, x1, cols, rows], n) => ({
+        box: [x0, 47, x1, 791], tag: 'RS' + (n + 1), cells: [].concat(...cols.map(([a, b]) => rows.map(([c, d]) => [a + 2, c + 2, b - 2, d - 2]))),
+      })),
+      l2: [[393, 53, 666, 259], [383, 580, 666, 786], [533, 259, 666, 330]],
+      mc: [],
+      io: [
+        ['d2d', 'ダイ間の接続(Die to Die PHY)', 'D2D PHY', [135, 10, 786, 35]],
+        ['misc1', 'その他の回路(PLL・Flash など)', '', [377, 355, 478, 455]],
+        ['misc2', 'その他の固定機能・キャッシュ', '', [495, 345, 666, 578]],
       ],
     },
     AD103: {

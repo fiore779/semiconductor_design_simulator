@@ -238,7 +238,7 @@
       kpi.appendChild(tile('性能 / 電力', ev.predicted != null && ev.powerW ? fmt(ev.predicted / ev.powerW, 0) : '—', ev.base && ev.basePower && ev.base.pred ? 'ベース ' + fmt(ev.base.pred / ev.basePower, 0) : ''));
       if (board && design.cls !== 'igpu') { const kb = GB.evaluate(board, design, ev); if (kb.ok) kpi.appendChild(tile('メモリ', kb.vramGB + ' GB', kb.memType + '・' + fmt(ev.bwGBs, 0) + ' GB/s')); }
       const am = ev.area ? ev.area.areaMm2 : ev.baseArea ? ev.baseArea.areaMm2 : null; const fpn = GD.floorplan(design, am);
-      dieBox.appendChild(h('h4', { text: 'ダイの模式図' + (am ? `(約 ${fmt(fpn.widthMm, 1)} × ${fmt(fpn.heightMm, 1)} mm・${fmt(fpn.photo ? fpn.widthMm * fpn.heightMm : am, 0)} mm²)` : '(寸法は仮)') }));
+      dieBox.appendChild(h('h4', { text: 'ダイの模式図' + (am || fpn.photo ? `(約 ${fmt(fpn.widthMm, 1)} × ${fmt(fpn.heightMm, 1)} mm・${fmt(fpn.photo ? fpn.widthMm * fpn.heightMm : am, 0)} mm²)` : '(寸法は仮)') }));
       dieBox.appendChild(dieSvg(fpn, { width: o.dieWidth || 520, selected, onSelect: (id) => { selected = id; renderDieOnly(ev, fpn); } }));
       if (fpn.photo) fpn.notes.forEach((t) => dieBox.appendChild(h('p', { class: 'small', text: t })));
       else dieBox.appendChild(h('p', { class: 'small', text: fpn.note + `。${fpn.groupName} ${fpn.groups}・メモリ ${fpn.memCtrl} ブロック` }));

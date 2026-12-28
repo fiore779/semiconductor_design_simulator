@@ -133,4 +133,11 @@
     "表示出力の PHY": "Display output PHY",
     "動画エンジン": "Video engine"
   });
+  root.I18N.add({
+    "内蔵 GPU のタイルなので、メモリの接続はこのタイルにありません(CPU 側と共有)。": "This is an integrated GPU tile; it has no memory interface of its own (memory is shared with the CPU side).",
+    "Kurnal の Panther Lake GPU タイル注釈画像": "Kurnal's annotated Panther Lake GPU tile image",
+    "ダイ間の接続(Die to Die PHY)": "Die-to-die PHY",
+    "その他の回路(PLL・Flash など)": "Other circuits (PLL, flash, etc.)",
+    "その他の固定機能・キャッシュ": "Other fixed-function logic and cache"
+  });
 })(typeof window !== 'undefined' ? window : globalThis);
