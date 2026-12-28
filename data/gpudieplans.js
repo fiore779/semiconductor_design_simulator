@@ -22,6 +22,9 @@
 //   注釈者は「推測を含み、誤りがあり得る」と同ページに明記している。幅と高さは画像の縦横比と面積(520・335 mm²)からの推定。位置は目測 [推定]。
 // Panther Lake の 12 Xe3 GPU タイル(Arc B390): Kurnal の注釈画像。TechPowerUp の記事 https://www.techpowerup.com/347141/intel-core-ultra-series-3-panther-lake-h-die-annotated に掲載(2026-12-28 参照。1436×1200)。
 //   面積 55.19 mm² は同じ解析の値 [二次]。幅と高さは面積と画像の縦横比からの推定。位置は目測 [推定]。
+// Meteor Lake の GPU タイル(Arc Graphics)・Lunar Lake の GPU 部分(Arc 140V): Nemez の注釈画像 https://nemez.net/die/
+//   (CPU/MeteorLake/MTL_GraphicsTile_annotated.webp・CPU/LunarLake/LNL_Compute_Tile_Annotated.webp。2026-12-28 参照)。
+//   寸法はダイ写真の非公式な実測値(MTL GPU タイル 10.22×4.33 mm = WCCFtech の記事、LNL コンピュートタイル 16.27×8.58 mm = Reddit r/hardware の投稿)[推定]。位置は目測 [推定]。
 (function (root) {
   'use strict';
   // WGP の列 × Shader Array の段を、CU(1 つの WGP は CU 2 個。上下に分ける)の四角にする
@@ -225,6 +228,36 @@
         ['misc2', 'その他の固定機能・キャッシュ', '', [495, 345, 666, 578]],
       ],
     },
+    'MTL-GT': {
+      skus: { 'intel-arc185h': 8 }, uarch: 'Alchemist', busBits: 128, dieUnits: 8, unitName: 'Xe コア', groupName: 'Render Slice', l2MiB: 4, shared: true, caveat: true,
+      widthMm: 10.22, heightMm: 4.33, box: [16, 195, 1022, 622], sizeNote: '寸法 10.22 × 4.33 mm は、ダイ写真から測った非公式の値です(約 44.25 mm²)。',
+      source: 'Nemez の Meteor Lake GPU タイル注釈画像',
+      mem: [], mc: [],
+      // Render Slice 2 組。各 4 コア(下の段に 3 個、上の角に 1 個)
+      gpcs: [[[17, 447, 519, 620], [17, 201, 186, 376], [17, 186, 352, 519]], [[519, 447, 1019, 620], [852, 201, 1019, 376], [519, 686, 852, 1019]]].map(([box, corner, xs], n) => ({
+        box, tag: 'RS' + (n + 1), more: [corner],
+        cells: [].concat([[corner[0] + 2, corner[1] + 2, corner[2] - 2, corner[3] - 2]], xs.slice(1).map((x1, i) => [xs[i] + 2, 449, x1 - 2, 618])),
+      })),
+      l2: [[297, 211, 813, 303]],
+      io: [
+        ['rs1', 'Render Slice の固定機能(ラスタライザ・ROP など)', '', [17, 378, 421, 445]],
+        ['rs2', 'Render Slice の固定機能(ラスタライザ・ROP など)', '', [615, 378, 1019, 445]],
+        ['unslice', 'Unslice(全体で共有する回路)', 'Unslice', [423, 315, 613, 445]],
+        ['misc', 'その他の回路(PLL・Flash など)', '', [224, 212, 295, 337]],
+      ],
+    },
+    'LNL-GPU': {
+      skus: { 'intel-arc140v': 8, 'intel-arc140v-268v': 8, 'intel-arc140v-256v': 8 }, uarch: 'Battlemage', busBits: 128, dieUnits: 8, unitName: 'Xe コア', groupName: 'Render Slice', l2MiB: 8, caveat: true,
+      shared: '内蔵 GPU の部分だけを切り出した図です。メモリの接続は同じタイルの別の場所にあり、CPU と共有します。',
+      widthMm: 4.42, heightMm: 7.72, box: [27, 186, 308, 678], sizeNote: '寸法は GPU の部分だけを切り出した推定です。元のコンピュートタイルは 16.27 × 8.58 mm(ダイ写真から測った非公式の値)です。',
+      source: 'Nemez の Lunar Lake コンピュートタイル注釈画像',
+      mem: [], mc: [],
+      gpcs: [[[186, 433], [[186, 278], [279, 370]]], [[434, 678], [[496, 586], [587, 676]]]].map(([[y0, y1], rows], n) => ({
+        box: [27, y0, 237, y1], tag: 'RS' + (n + 1), cells: [].concat(...rows.map(([a, b]) => [[31, a + 2, 127, b - 2], [138, a + 2, 235, b - 2]])),
+      })),
+      l2: [[239, 186, 307, 318], [239, 545, 307, 678]],
+      io: [['unslice', 'Unslice とインターコネクト', 'Unslice', [239, 320, 307, 543]]],
+    },
     AD103: {
       skus: { 'nv-rtx4080': 76, 'nv-rtx4080s': 80, 'nv-rtx4070tis': 66 }, uarch: 'Ada', busBits: 256, dieUnits: 80, l2MiB: 64,
       widthMm: 24.76, heightMm: 15.59, box: [3, 83, 1036, 735],
@@ -270,7 +303,10 @@
         cells = [].concat(...rows.map(([a, b]) => Array.from({ length: g.cols }, (_, c) => [x0 + c * w + 3, a + 2, x0 + (c + 1) * w - 3, b - 2])));
       }
       blocks.push(rect(id, 'gpc', (p.groupName || 'GPC') + ' ' + (n + 1), g.box, { units: cells.length, tag: g.tag || 'GPC' + (n + 1) }));
-      cells.forEach((r, u) => blocks.push(rect(id + '-u' + u, 'unit', p.unitName || 'SM', r, { parent: id })));
+      // more = 同じ組の離れた場所。先頭の cells はそこに置く
+      const more = g.more || [];
+      more.forEach((r, i) => blocks.push(rect(id + '-m' + i, 'gpc', (p.groupName || 'GPC') + ' ' + (n + 1), r, { units: 0 })));
+      cells.forEach((r, u) => blocks.push(rect(id + '-u' + u, 'unit', p.unitName || 'SM', r, { parent: u < more.length ? id + '-m' + u : id })));
     });
     return blocks;
   }

@@ -140,4 +140,14 @@
     "その他の回路(PLL・Flash など)": "Other circuits (PLL, flash, etc.)",
     "その他の固定機能・キャッシュ": "Other fixed-function logic and cache"
   });
+  root.I18N.add({
+    "寸法 10.22 × 4.33 mm は、ダイ写真から測った非公式の値です(約 44.25 mm²)。": "The 10.22 × 4.33 mm size is an unofficial value measured from die photos (about 44.25 mm²).",
+    "寸法は GPU の部分だけを切り出した推定です。元のコンピュートタイルは 16.27 × 8.58 mm(ダイ写真から測った非公式の値)です。": "The size is an estimate for the GPU area cropped out. The whole compute tile is 16.27 × 8.58 mm (unofficial value measured from die photos).",
+    "内蔵 GPU の部分だけを切り出した図です。メモリの接続は同じタイルの別の場所にあり、CPU と共有します。": "This figure shows only the integrated GPU area. The memory interface is elsewhere on the same tile and is shared with the CPU.",
+    "Nemez の Meteor Lake GPU タイル注釈画像": "Nemez's annotated Meteor Lake GPU tile image",
+    "Nemez の Lunar Lake コンピュートタイル注釈画像": "Nemez's annotated Lunar Lake compute tile image",
+    "Render Slice の固定機能(ラスタライザ・ROP など)": "Render Slice fixed-function units (rasterizer, ROPs, etc.)",
+    "Unslice(全体で共有する回路)": "Unslice (shared by the whole GPU)",
+    "Unslice とインターコネクト": "Unslice and interconnect"
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

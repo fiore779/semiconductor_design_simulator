@@ -163,10 +163,10 @@
     if (plan) {
       const used = Math.round(d.units); const bits = plan.memBits || 32; const nM = d.busBits / bits; const unit = plan.unitName || 'SM';
       const notes = [plan.estimate ? `このダイのダイショットはありません。${plan.basedOn} の配置を半分にした形に、公表の構成を当てた推定図です。` : `${plan.source}から写した配置です(位置は目測の推定。画像は同梱していません)。`,
-        plan.estimate ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と ${plan.basedOn} の幅からの推定です。` : plan.sizeFromArea ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と画像の縦横比からの推定です。` : `寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。`,
+        plan.sizeNote ? plan.sizeNote : plan.estimate ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と ${plan.basedOn} の幅からの推定です。` : plan.sizeFromArea ? `寸法 ${plan.widthMm} × ${plan.heightMm} mm は、面積 ${plan.sizeFromArea} mm² と画像の縦横比からの推定です。` : `寸法 ${plan.widthMm} × ${plan.heightMm} mm は二次資料の値です。`,
         used === plan.dieUnits ? `この製品はダイの ${unit} ${plan.dieUnits} 個がすべて有効です。` : `ダイ全体は ${unit} ${plan.dieUnits} 個で、この製品で有効なのは ${used} 個です(どれが無効かは分かりません)。`];
       if (plan.mem.length > nM) notes.push(`ダイ上のメモリ PHY は ${plan.mem.length} 本で、この製品が使うのは ${nM} 本です(どれかは分かりません)。`);
-      if (plan.shared) notes.push('内蔵 GPU のタイルなので、メモリの接続はこのタイルにありません(CPU 側と共有)。');
+      if (plan.shared) notes.push(typeof plan.shared === 'string' ? plan.shared : '内蔵 GPU のタイルなので、メモリの接続はこのタイルにありません(CPU 側と共有)。');
       if (plan.chiplet) notes.push('この図は中央の GCD だけです。メモリコントローラと Infinity Cache は別のダイ(MCD)にあります。');
       if (plan.mirrored) notes.push('CU の並びは、注釈で区切られた部分をほかの部分にも当てた推定です。');
       if (plan.caveat) notes.push('注釈者は、推測を含み誤りがあり得ると書いています。');
