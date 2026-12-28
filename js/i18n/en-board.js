@@ -158,6 +158,7 @@
     "カードの 3D 表示": "3D view of the card",
     "プレビュー: ${1}。「設計を作る」を押すと、この設計のカードを表示します。": "Preview: ${1}. Press \"Create design\" to show the card for your design.",
     "冷却器を表示": "Show cooler",
+    "ボードの 3D 表示(模式図)": "3D view of the board (schematic)",
     "ファン": "Fans",
     "外枠": "Shroud",
     "ヒートシンク": "Heatsink",

@@ -423,6 +423,7 @@ details.more[open] > summary { color: var(--text); }
 #bd-3d { flex: 1; min-height: 0; }
 #bd-3d[hidden], #bd-3dnote[hidden], #gd-3dwrap[hidden] { display: none; }
 .bd-viewbar [aria-pressed="true"] { border-color: #ffd23f; font-weight: bold; }
+#gd-board3d { height: 340px; max-width: 620px; }
 #gd-card3d { height: 380px; max-width: 620px; }
 @media (max-width: 760px) { #bd-3d { flex: none; height: 70vh; } }
 .gd-3dopts { display: flex; flex-wrap: wrap; gap: 2px 12px; }

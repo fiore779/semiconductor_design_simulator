@@ -251,11 +251,22 @@
       renderCard3d(root.SDS.model.gpucard.layout(bd, d, { w: fpn.widthMm, h: fpn.heightMm }), bd, d.name);
     }
     selBase.addEventListener('change', () => { if (!design) renderPreview(); });
+    // ボードの図も 3D(冷却器を外したカード)。WebGL が使えないときだけ平面図
+    let board3d = null; const board3dBox = h('div', { id: 'gd-board3d' });
+    function boardFigure(lay) {
+      if (!board3d) board3d = root.SDS.render.box3d.create(board3dBox, {});
+      if (!board3d) return boardSvg(lay, { width: o.dieWidth || 520 });
+      const sc = root.SDS.render.scene3d.cardScene(lay, board.cooler, { cooler: false, bracket: false });
+      const seen = {};
+      lay.blocks.forEach((b) => { if (b.kind === 'gpu' || seen[b.kind]) return; seen[b.kind] = true; sc.labels.push({ x: b.x + b.w / 2, y: 6, z: b.y + b.h / 2, text: b.label }); });
+      board3d.setScene(sc, `${Math.round(lay.widthMm)}x${Math.round(lay.heightMm)}`, 'ボードの 3D 表示(模式図)', null);
+      return board3dBox;
+    }
     function renderBoardView(fpn) {
       if (!design || design.cls === 'igpu' || !board || !board.vrm || !board.cooler) { renderCard3d(null); return; }
       const lay = root.SDS.model.gpucard.layout(board, design, { w: fpn.widthMm, h: fpn.heightMm });
       boardView.appendChild(h('h4', { text: `ボードの模式図(基板 約 ${fmt(lay.widthMm, 0)} × ${fmt(lay.heightMm, 0)} mm)` }));
-      boardView.appendChild(boardSvg(lay, { width: o.dieWidth || 520 }));
+      boardView.appendChild(boardFigure(lay));
       renderCard3d(lay, board, null);
       boardView.appendChild(h('p', { class: 'small', text: lay.note + (lay.overflow.mem || lay.overflow.vrm ? `。載り切らないもの: メモリ ${lay.overflow.mem}・電源ステージ ${lay.overflow.vrm}(基板が小さい)` : '') }));
     }

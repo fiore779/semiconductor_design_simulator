@@ -267,10 +267,11 @@
   function enter(n) {
     notifyFn = n || notifyFn;
     if (!deps) { const EV = root.SDS.model.evaluate; deps = { DS: root.SDS.model.design, EV, ctx: EV.makeContext() }; }
-    if (!ws) build();
+    const first = !ws; if (first) build();
     initBoard(); on = true;
     prevBottomHidden = $('bottom').hidden; $('workarea').hidden = true; $('bottom').hidden = true; ws.hidden = false;
     const pt = $('panel-toggles'); if (pt) pt.hidden = true;
+    if (first) setView(true); // 最初は 3D(平面図はボタンで切り替え。WebGL が使えなければ平面図のまま)
     const mb = $('modebadge'); if (mb) { mb.hidden = false; mb.textContent = '基板画面'; }
     $('m-board').setAttribute('aria-pressed', 'true');
     render();
