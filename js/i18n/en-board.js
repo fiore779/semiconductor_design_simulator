@@ -3,6 +3,15 @@
   'use strict';
   if (!root.I18N) return;
   root.I18N.add({
+
+    "グラフィックボードが ${1} 枚あります。CPU の PCIe レーンは ${2} 本なので、x16 を ${3} 枚は取れず、レーンが分割されます": "There are ${1} graphics cards. The CPU has ${2} PCIe lanes, so it cannot give ${3} cards x16 each; the lanes are split",
+    'CPU が 2 つ以上あります。性能は最初の CPU だけで見ます': 'There are two or more CPUs. Performance uses only the first CPU',
+    "⚠ ${1}": "⚠ ${1}",
+    "ⓘ ${1}": "ⓘ ${1}",
+    "✗ ${1}": "✗ ${1}",
+    "${1}(${2} 系)": "${1} (${2} series)",
+    "${1}(${2}(${3} 系))": "${1} (${2} (${3} series))",
+    "Switch 2 の T239": "T239 (Switch 2)",
     "${1} が対応していないメモリです(${2}。対応: ${3})": "${1} does not support this memory (${2}; supported: ${3})",
     "JSON ではありません": "Not JSON",
     "基板の設計ファイルではありません": "Not a board design file",
