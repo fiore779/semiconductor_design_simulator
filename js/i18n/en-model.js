@@ -3,6 +3,14 @@
   'use strict';
   if (!root.I18N) return;
   root.I18N.add({
+    "${1}: ${2}: 欠陥密度 D0 が未取得": "${1}: ${2}: defect density D0 not obtained",
+    "${1}: 面積が未取得": "${1}: area not obtained",
+    "${1} タイル": "${1} tile",
+    "${1} タイル ${2}": "${1} tile ${2}",
+    "${1}(モノリシック)": "${1} (monolithic)",
+    "${1}(${2} モジュール)": "${1} (${2} modules)",
+    "MT: MT の全コア負荷時クロックは allCoreGHz(${1}。区分と出典はプリセットの notes)で、電力の連続式を通りません。そのため選んだ TDP・冷却クラスは MT に効きません(ST も元から効きません)": "MT: the all-core load clock for MT is allCoreGHz (${1}; class and source are in the preset notes) and does not go through the continuous power formula, so the selected TDP and cooling class do not affect MT (they never affected ST)",
+    "${1}: u は別の uarch の u に比を掛けた値 [推定・校正値]": "${1}: u is the u of another uarch multiplied by a ratio [estimate, calibrated value]",
     // ---- blocklib / compat ----
     '同じ uarch・同じプロセスの値。': 'Value for the same uarch and the same process.',
     '移植(根拠: ${1} の値 ${2} mm²〔${3}、L2 込み。出所は表の行〕に密度比 ${4} を掛けて ${5} に換算。L2 容量が SKU で違えば補正が要る。区分: 移植)${6}': 'Port (basis: the value ${2} mm² of ${1} [${3}, incl. L2; source is a table row] multiplied by the density ratio ${4} and converted to ${5}. If the L2 capacity differs per SKU, a correction is needed. Class: port)${6}',
