@@ -3,6 +3,16 @@
   'use strict';
   if (!root.I18N) return;
   root.I18N.add({
+    "AMD 公式(amd.com の仕様一覧・製品ページ、2026-11-06)": "AMD official (amd.com specification list and product pages, 2026-11-06)",
+    "AMD 公式(amd.com の仕様一覧・製品ページ、2026-11-06)(公式の表記は LPDDR4-4266)": "AMD official (amd.com specification list and product pages, 2026-11-06) (the official notation is LPDDR4-4266)",
+    "MediaTek 公式製品ページ ${1}": "MediaTek official product page ${1}",
+    "Geekbench 7 GPU(OpenCL)のスコアを、シェーダー数・クロック・メモリ帯域から推定します。公開値はチャートの平均([公表])、仕様は Wikipedia([二次])で、NVIDIA・AMD の dGPU と Arc B580 は公式ページと照合済み(一致)、Arc A580・A750・A770・B570 と iGPU・SoC 内蔵 GPU は未照合です。SKU 別の特別な係数はありません。": "Estimates the Geekbench 7 GPU (OpenCL) score from shader count, clock and memory bandwidth. Published values are chart averages ([published]); specifications are from Wikipedia ([secondary]). The NVIDIA and AMD dGPUs and Arc B580 were checked against official pages (they match); Arc A580, A750, A770, B570 and the iGPUs and SoC-integrated GPUs were not checked. There are no special per-SKU coefficients.",
+    "±10% 以内: dGPU ${1}・iGPU/SoC ${2}(係数は同じデータで当てた学習内の値。iGPU は同じ世代の iGPU の中央値で校正し、1 件だけの世代は検証できません)。": "Within ±10%: dGPU ${1}, iGPU/SoC ${2} (in-sample values: the coefficients were fitted to the same data. iGPUs are calibrated with the median of the same generation, so a generation with only one entry cannot be verified).",
+    "選択中: dGPU ${1} / iGPU ${2}。総合スコアに使うのは ${3}(dGPU 優先。片方だけ表示)": "Selected: dGPU ${1} / iGPU ${2}. The combined score uses ${3} (dGPU first; only one is shown)",
+    "学習範囲外(外挿。公開値を使用)": "Outside the fitted range (extrapolation; published value used)",
+    "${1} の GPU": "${1} GPU",
+    "Adreno 730(Snapdragon 8 Gen 1・8+ Gen 1)": "Adreno 730 (Snapdragon 8 Gen 1 / 8+ Gen 1)",
+    "。一覧は世代の新しい順(同じ年でも発売月で並べています)。": ". The list is ordered by newest generation first (by release month within a year).",
     "Wikipedia「List of Intel CPU microarchitectures」の表(取得 2026-11-18。[二次])": "Table in Wikipedia \"List of Intel CPU microarchitectures\" (retrieved 2026-11-18, [secondary])",
     "Wikipedia「List of Intel Pentium III processors」(取得 2026-11-18。[二次])": "Wikipedia \"List of Intel Pentium III processors\" (retrieved 2026-11-18, [secondary])",
     "Wikipedia「List of Intel Pentium 4 processors」「List of Intel Pentium D processors」「List of Intel Pentium M processors」(取得 2026-11-18。[二次])": "Wikipedia \"List of Intel Pentium 4 processors\", \"List of Intel Pentium D processors\" and \"List of Intel Pentium M processors\" (retrieved 2026-11-18, [secondary])",

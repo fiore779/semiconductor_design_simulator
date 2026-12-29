@@ -143,7 +143,7 @@
     const usedSrc = HI ? [...new Set(HI.overall.map((e) => e.src))] : [];
     const historyEl = HI ? h('details', { class: 'history-all' }, h('summary', { text: '全体の歴史(年表)' }),
       h('ol', { class: 'history-list' }, HI.overall.map((e) => h('li', {}, h('b', { text: `${e.year} 年 ` }), e.text))),
-      h('p', { class: 'small', text: `出典(すべて [二次]): ${usedSrc.map((k) => HI.sources[k]).join(' / ')}。一覧は世代の新しい順(同じ年でも発売月で並べています)。` })) : null;
+      h('p', { class: 'small' }, '出典(すべて [二次]): ', usedSrc.flatMap((k, i) => (i ? [' / ', HI.sources[k]] : [HI.sources[k]])), '。一覧は世代の新しい順(同じ年でも発売月で並べています)。')) : null;
     const listCol = h('div', { class: 'list-col' }, countEl, historyEl, listEl); const detailCol = h('div', { class: 'detail-col' }, detailEl, h('div', { class: 'actions' }, goBtn, impBtn));
     listCol.addEventListener('scroll', () => { S.scroll.col = listCol.scrollTop; }); detailCol.addEventListener('scroll', () => { S.scroll.detail = detailCol.scrollTop; });
     open('プリセットを選ぶ(A 再現 / B 改良)', h('div', { class: 'preset-dialog' }, filters, listCol, detailCol));
