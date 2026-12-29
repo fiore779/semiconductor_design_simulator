@@ -189,13 +189,15 @@
     const HI = root.SDS_DATA && root.SDS_DATA.history; const ED = root.SDS_DATA && root.SDS_DATA.historyEdu;
     if (!HI) { open('歴史', h('p', { class: 'note', text: '歴史のデータを読み込めませんでした。' })); return; }
     const usedSrc = [...new Set(HI.overall.map((e) => e.src).concat(Object.values(HI.families).map((x) => x.src)))];
-    const kwText = (kw) => (kw && kw.length ? h('p', { class: 'small', text: `キーワード: ${kw.join('・')}(用語集)` }) : null);
+    // 英語表示で訳せるよう、文と名前は別の文字ノードにする
+    const dots = (a, sep) => a.flatMap((x, i) => (i ? [sep || '・', x] : [x]));
+    const kwText = (kw) => (kw && kw.length ? h('p', { class: 'small' }, 'キーワード: ', dots(kw), '(用語集)') : null);
     const secs = []; // [id, 見出し, 要素]
     if (ED) {
       secs.push(['hs-intro', 'はじめに', h('section', { id: 'hs-intro', 'aria-label': ED.intro.title }, h('h3', { text: ED.intro.title }), ED.intro.paras.map((p) => h('p', { text: p })))]);
       secs.push(['hs-eras', '時代区分', h('section', { id: 'hs-eras', 'aria-label': '時代区分' }, h('h3', { text: '時代区分(大きな流れ)' }),
-        ED.eras.map((e) => h('article', { class: 'era' }, h('h4', { text: `${e.title}(${e.years})` }), e.paras.map((p) => h('p', { text: p })), kwText(e.kw),
-          h('p', { class: 'small', text: `この時代の世代: ${e.families.join('・')}` }))))]);
+        ED.eras.map((e) => h('article', { class: 'era' }, h('h4', {}, e.title, ' (', e.years, ')'), e.paras.map((p) => h('p', { text: p })), kwText(e.kw),
+          h('p', { class: 'small' }, 'この時代の世代: ', dots(e.families)))))]);
     }
     secs.push(['hs-time', '年表', h('section', { id: 'hs-time', 'aria-label': '全体の歴史(年表)' }, h('h3', { text: '全体の歴史(年表)' }),
       h('ol', { class: 'history-list' }, HI.overall.map((e) => h('li', {}, h('b', { text: `${e.year} 年 ` }), e.text))))]);
@@ -208,11 +210,11 @@
       secs.push(['hs-gloss', '用語集', h('section', { id: 'hs-gloss', 'aria-label': '用語集' }, h('h3', { text: '用語集' }),
         h('dl', { class: 'history-gens' }, ED.glossary.map(([k, d]) => [h('dt', { text: k }), h('dd', { text: d })])))]);
       secs.push(['hs-try', '試してみよう', h('section', { id: 'hs-try', 'aria-label': '試してみよう' }, h('h3', { text: '試してみよう(このシミュレーターで確かめる課題)' }),
-        h('ol', { class: 'history-list' }, ED.exercises.map((x) => h('li', {}, h('b', { text: x.title }), h('p', { text: `やること: ${x.steps}` }), kwText(x.kw),
+        h('ol', { class: 'history-list' }, ED.exercises.map((x) => h('li', {}, h('b', { text: x.title }), h('p', {}, 'やること: ', x.steps), kwText(x.kw),
           h('details', {}, h('summary', { text: 'ヒント・考え方' }), h('p', { text: x.hint }))))))]);
     }
     const body = h('div', { class: 'history-body' }, secs.map((s) => s[2]),
-      h('p', { class: 'small', text: `出典(すべて [二次]): ${usedSrc.map((k) => HI.sources[k]).join(' / ')}。解説・用語集・「学べること」は一般的な説明で、数値はこのプロジェクトのデータ(設計書 §2)か上の出典によります。Geekbench 6 から換算した値は [推定] です。` }));
+      h('p', { class: 'small' }, '出典(すべて [二次]): ', dots(usedSrc.map((k) => HI.sources[k]), ' / '), '。解説・用語集・「学べること」は一般的な説明で、数値はこのプロジェクトのデータ(設計書 §2)か上の出典によります。Geekbench 6 から換算した値は [推定] です。'));
     const nav = h('nav', { class: 'history-nav', 'aria-label': '歴史の目次' }, secs.map(([id, label]) => h('button', { type: 'button', class: 'btn', onclick: () => { const el = body.querySelector('#' + id); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); } }, label)));
     open('歴史', h('div', { class: 'history-dialog' }, nav, body));
   }
