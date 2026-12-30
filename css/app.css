@@ -172,6 +172,11 @@ li.w-error { color: var(--ng); } li.w-warn { color: var(--warn); }
 .history { margin: 2px 0 4px 8px; }
 .history-all { margin: 4px 0 8px; }
 .history-dialog { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; padding: 0 14px 10px; }
+.about { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 4px; }
+.about-name { font-weight: bold; margin: 0; }
+.about-list { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 0; }
+.about-list dt { opacity: .75; }
+.about-list dd { margin: 0; overflow-wrap: anywhere; }
 .history-nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .history-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; padding-right: 6px; max-height: calc(92vh - 150px); }
 .history-body section { margin-bottom: 14px; }

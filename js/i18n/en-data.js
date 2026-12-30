@@ -3,6 +3,7 @@
   'use strict';
   if (!root.I18N) return;
   root.I18N.add({
+    "LPDDR5X-9600(GPU 40 コア版: 512bit・614GB/s / GPU 32 コア版: 384bit・460GB/s)": "LPDDR5X-9600 (40-core GPU version: 512-bit, 614 GB/s / 32-core GPU version: 384-bit, 460 GB/s)",
     "DDR4-3200 / DDR5-4800, 最大 128GB, 2ch": "DDR4-3200 / DDR5-4800, up to 128GB, 2ch",
     "DDR5-5600, 2ch, 最大 192GB (DDR4-3200 も可)": "DDR5-5600, 2ch, up to 192GB (DDR4-3200 also possible)",
     "DDR5-5600 / DDR4-3200, 最大 192GB(Intel ARK [公表]。2 チャネル)": "DDR5-5600 / DDR4-3200, up to 192GB (Intel ARK [published], 2 channels)",

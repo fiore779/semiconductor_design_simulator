@@ -238,11 +238,17 @@
     }
     refresh();
     // 製作者・版・リポジトリ(2026-11-16 ユーザー指示「設定にシミュレーターの製作者を書いてください」。製作者名はユーザーが「fiore779」と指定)
+    // 2026-12-31 ユーザー指示「今は設定のところにある作者の記載をもう少しわかりやすくしたい」: アプリ名と説明を添え、項目名と値を表にする
+    const ext = (id, href, text) => h('a', { id, href, target: '_blank', rel: 'noopener noreferrer' }, text);
+    const row = (label, ...value) => [h('dt', {}, label), h('dd', {}, ...value)];
     const about = h('div', { class: 'about', id: 'set-about' },
       h('h3', {}, 'このシミュレーターについて'),
-      h('p', { class: 'small', id: 'set-author' }, `製作者: ${ABOUT.author}`),
-      h('p', { class: 'small', id: 'set-version' }, `版: ${ABOUT.version}`),
-      h('p', { class: 'small' }, 'リポジトリ: ', h('a', { id: 'set-repo', href: ABOUT.repo, target: '_blank', rel: 'noopener noreferrer' }, ABOUT.repo)));
+      h('p', { class: 'about-name' }, '半導体設計シミュレーター'),
+      h('p', { class: 'small' }, 'CPU・SoC・GPU の設計を組んで、性能・電力・温度を推定するアプリです。'),
+      h('dl', { class: 'about-list' },
+        row('製作者', h('span', { id: 'set-author' }, ABOUT.author), ' (', ext('set-profile', `https://github.com/${ABOUT.author}`, 'GitHub のプロフィール'), ')'),
+        row('バージョン', h('span', { id: 'set-version' }, ABOUT.version)),
+        row('ソースコード', ext('set-repo', ABOUT.repo, ABOUT.repo.replace('https://', '')))));
     // 表示言語(2026-11-18 ユーザー指示「言語設定は設定から変える方式にして」。以前はツールバーの「English」ボタン)
     const I = root.I18N;
     const langSel = h('select', { id: 'set-lang', 'aria-label': '表示言語 / Display language', onchange: (e) => { if (I) I.setLang(e.target.value); } },

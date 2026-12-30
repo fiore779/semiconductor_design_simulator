@@ -21,7 +21,7 @@
     'プロセスとダイ寸法を決めて空のダイを作ります。続けて左の部品ライブラリで、既存コアを「複製して編集」した自作コアを置きます。プロセスは後から変えられません。目標性能からの構成の提案は作りません(未実装)。': 'Choose a process and die size to create an empty die. Then, in the parts library on the left, place custom cores made by "duplicating and editing" existing cores. The process cannot be changed later. Proposing a configuration from a target performance is not implemented.',
     '空のダイを作り、部品ライブラリから実在チップの部品を置いていきます。プロセスは後から変えられません。': 'Create an empty die and place parts of real chips from the parts library. The process cannot be changed later.',
     '作成': 'Create', 'キャンセル': 'Cancel', '↶ 元に戻す(Ctrl+Z)': '↶ Undo (Ctrl+Z)', '↷ やり直す(Ctrl+Y)': '↷ Redo (Ctrl+Y)', 'プリセットを呼び出す': 'Load a preset', '履歴の位置: ${1} / ${2}': 'History position: ${1} / ${2}',
-    '履歴はまだありません。': 'There is no history yet.', 'このシミュレーターについて': 'About this simulator', '製作者: ${1}': 'Author: ${1}', '版: ${1}': 'Version: ${1}', 'リポジトリ: ': 'Repository: ',
+    '履歴はまだありません。': 'There is no history yet.', 'このシミュレーターについて': 'About this simulator', '製作者': 'Author', 'バージョン': 'Version', 'ソースコード': 'Source code', 'GitHub のプロフィール': 'GitHub profile', 'CPU・SoC・GPU の設計を組んで、性能・電力・温度を推定するアプリです。': 'Design CPUs, SoCs and GPUs and estimate their performance, power and temperature.',
     // ---- presetlist ----
     'ノートPC': 'Laptop', 'モバイル': 'Mobile', '組込み': 'Embedded', 'サーバー': 'Server', '電力': 'Power', 'GB7 スコア': 'GB7 score', '完全': 'Complete', '一部未取得': 'Partly missing', '大半が未取得': 'Mostly missing',
     '${1} mm²${2}': '${1} mm²${2}', '中央値': 'median', '中央値(n 不明)': 'median (n unknown)', '中央値 n=${1}': 'median n=${1}', '直近25件の中央値': 'median of the latest 25', '個別投稿の中央値': 'median of individual posts', '個別投稿': 'individual posts',
