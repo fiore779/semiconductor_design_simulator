@@ -94,6 +94,17 @@ test('ブロック詳細の項目名・解説・名前が英語になる(根拠�
         for (const s of i.sections) { chk(s.heading); for (const r of s.rows) { chk(r.label); chk(r.value); if (!memo.has(r.label)) chk(r.note); } }
       }
     }
+    // 混合設計: 部品を 1 つずつ置く(面積の移植メモは調査メモなので除く)
+    const BL = require('../js/model/blocklib.js'); memo.add('面積(部品の値)');
+    const base = DS.fromScratch({ name: 'mix', widthMm: 60, heightMm: 60, nodeId: 'tsmc-n4' });
+    for (const part of BL.build(D.presets, D.blocklibAreas, D.nodes)) {
+      const r = DS.addPart(base, part, { nodes: ctx.nodes }); if (!r.ok) continue;
+      const ev = E.evaluate(r.design, ctx);
+      for (const b of r.design.dies.flatMap((x) => x.blocks)) {
+        const i = BI.describe(r.design, ev, b.id, ctx); chk(i.title); chk(i.subtitle);
+        for (const s of i.sections) { chk(s.heading); for (const row of s.rows) { chk(row.label); chk(row.value); if (!memo.has(row.label)) chk(row.note); } }
+      }
+    }
     I.setLang('ja', { noSave: true });
     assert.deepStrictEqual([...left].slice(0, 5), []);
   } finally { if (!hadWindow) delete g.window; }
