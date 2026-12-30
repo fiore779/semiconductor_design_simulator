@@ -9,6 +9,7 @@
   let lang = 'ja';
   const listeners = [];
   const JP = /[぀-ヿ一-鿿＀-￯]/;
+  const LEVELS = { 情報: 'Info', 警告: 'Warning', エラー: 'Error' };
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   function add(obj) {
@@ -46,7 +47,10 @@
     if (cache.has(s)) return cache.get(s);
     let out;
     const lead = /^\s*/.exec(s)[0]; const trail = /\s*$/.exec(s)[0]; const core = s.slice(lead.length, s.length - trail.length);
+    // 記号や「ST: 」の付いた文は、本文が全文一致すればそれを使う(汎用の型に途中で切られないように)
+    const mark = /^(?:[⚠ⓘ✗] )?(?:(?:情報|警告|エラー): )?(?:(?:ST|MT): )?/.exec(core)[0];
     if (exact.has(core)) out = lead + exact.get(core) + trail;
+    else if (mark && exact.has(core.slice(mark.length))) out = lead + mark.replace(/情報|警告|エラー/, (k) => LEVELS[k]) + exact.get(core.slice(mark.length)) + trail;
     else {
       const p = pat(core);
       if (p != null) out = lead + p + trail;

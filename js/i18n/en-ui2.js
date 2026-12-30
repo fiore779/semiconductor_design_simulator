@@ -103,7 +103,7 @@
     '電力制限は数字で入力してください(例: 65)。制限なしは空欄にします': 'Enter the power limit as a number (e.g. 65). Leave it blank for no limit', '電力制限は 1〜1000 W の数にしてください(制限なしは空欄)': 'The power limit must be a number from 1 to 1000 W (blank for no limit)',
     '制限なし': 'No limit', '電力制限': 'Power limit', '温度制限': 'Thermal limit', '冷却不足': 'Insufficient cooling', '熱暴走の恐れ': 'Risk of thermal runaway', '仮値': 'Provisional value', '区分不明': 'Class unknown',
     '熱伝導率': 'Thermal conductivity', '最大パッケージ': 'Max package', 'コスト係数': 'Cost factor', '(有機基板=1)': '(organic substrate = 1)', '${1}: ${2}→${3}': '${1}: ${2}→${3}', '電力制限: ${1}→${2}': 'Power limit: ${1}→${2}',
-    '${1}(R=${2} K/W${3}${4}': '${1} (R=${2} K/W${3}${4}', '熱暴走の恐れ(収束しません)': 'Risk of thermal runaway (does not converge)', '実測のピーク': 'Measured peak', '公表のピーク': 'Published peak', 'ピーク(二次情報)': 'Peak (secondary source)', 'ピーク電力': 'Peak power',
+    '熱暴走の恐れ(収束しません)': 'Risk of thermal runaway (does not converge)', '実測のピーク': 'Measured peak', '公表のピーク': 'Published peak', 'ピーク(二次情報)': 'Peak (secondary source)', 'ピーク電力': 'Peak power',
     '電力の推定が${1}より +${2}% 大きいため、温度・持続クロックの低下は過大寄りです': 'Because the power estimate is +${2}% higher than ${1}, the temperature rise and sustained-clock drop are biased high',
     '初期値: ${1}から(${2} W)': 'Initial value: from ${1} (${2} W)', '選んだ TDP から(${1} W)': 'From the selected TDP (${1} W)', '初期値: 公表の基本電力から(${1} W)': 'Initial value: from the published base power (${1} W)',
     'パッケージ設定': 'Package settings', '設計を読み込むと、冷却・基板・電力制限を設定できます。': 'Load a design to set the cooling, substrate and power limit.', '環境の設定です。再現モード(ロック中)でも変更できます。': 'These are environment settings. They can be changed even in Reproduce mode (locked).',
