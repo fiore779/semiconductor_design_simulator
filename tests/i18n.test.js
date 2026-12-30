@@ -9,7 +9,7 @@ const vm = require('vm');
 const root = path.join(__dirname, '..');
 function load() {
   const ctx = vm.createContext({}); ctx.window = ctx;
-  ['i18n', 'en-shell', 'en-ui1', 'en-ui2', 'en-ui3', 'en-render', 'en-model', 'en-floorplan', 'en-gpu', 'en-board', 'en-history', 'en-notes'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(root, 'js/i18n', f + '.js'), 'utf8'), ctx, { filename: f }));
+  ['i18n', 'en-shell', 'en-ui1', 'en-ui2', 'en-ui3', 'en-render', 'en-model', 'en-floorplan', 'en-gpu', 'en-board', 'en-history', 'en-notes', 'en-data', 'en-block'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(root, 'js/i18n', f + '.js'), 'utf8'), ctx, { filename: f }));
   return ctx.I18N;
 }
 
@@ -34,11 +34,11 @@ test('辞書: V-Cache ダイは「ベースダイ」と書かない', () => {
   assert.ok(!/label: 'ベースダイ/.test(src));
 });
 test('辞書の ${n} は日本語側と英語側で同じ番号の組', () => {
-  const src = ['en-shell', 'en-ui1', 'en-ui2', 'en-ui3', 'en-render', 'en-model', 'en-floorplan', 'en-gpu', 'en-board', 'en-history', 'en-notes'].map((f) => fs.readFileSync(path.join(root, 'js/i18n', f + '.js'), 'utf8')).join('\n');
+  const src = ['en-shell', 'en-ui1', 'en-ui2', 'en-ui3', 'en-render', 'en-model', 'en-floorplan', 'en-gpu', 'en-board', 'en-history', 'en-notes', 'en-data', 'en-block'].map((f) => fs.readFileSync(path.join(root, 'js/i18n', f + '.js'), 'utf8')).join('\n');
   const I = load(); void I;
   const ctx = vm.createContext({}); ctx.window = ctx; const seen = {};
   ctx.I18N = { add: (o) => Object.assign(seen, o) };
-  ['en-shell', 'en-ui1', 'en-ui2', 'en-ui3', 'en-render', 'en-model', 'en-floorplan', 'en-gpu', 'en-board', 'en-history', 'en-notes'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(root, 'js/i18n', f + '.js'), 'utf8'), ctx));
+  ['en-shell', 'en-ui1', 'en-ui2', 'en-ui3', 'en-render', 'en-model', 'en-floorplan', 'en-gpu', 'en-board', 'en-history', 'en-notes', 'en-data', 'en-block'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(root, 'js/i18n', f + '.js'), 'utf8'), ctx));
   const bad = Object.keys(seen).filter((ja) => { const a = new Set((ja.match(/\$\{\d+\}/g) || [])); const b = (seen[ja].match(/\$\{\d+\}/g) || []); return b.some((x) => !a.has(x)); });
   assert.deepStrictEqual(bad, []);
   assert.ok(src.length > 1000);
@@ -46,7 +46,7 @@ test('辞書の ${n} は日本語側と英語側で同じ番号の組', () => {
 
 test('総合スコアとメモコン入れ替えの文が英語になる(日本語が残らない)', () => {
   const c = { window: {} }; c.window = c; vm.createContext(c);
-  ['i18n', 'en-shell', 'en-ui1', 'en-ui2', 'en-ui3', 'en-render', 'en-model', 'en-floorplan', 'en-gpu', 'en-board', 'en-history', 'en-notes'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(root, 'js/i18n', f + '.js'), 'utf8'), c));
+  ['i18n', 'en-shell', 'en-ui1', 'en-ui2', 'en-ui3', 'en-render', 'en-model', 'en-floorplan', 'en-gpu', 'en-board', 'en-history', 'en-notes', 'en-data', 'en-block'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(root, 'js/i18n', f + '.js'), 'utf8'), c));
   c.I18N.setLang('en', { noSave: true });
   ['CPU の重み', '室温 ℃', '= 64.9 CFM(フリーエアの公称 108 CFM × 実効係数。ファン電力 0.8 W)', '公開値ベースの総合との差: -0.6%',
     'メモリ構成を比較', '元のまま(チップ内蔵)'].forEach((ja) => assert.ok(!/[ぁ-んァ-ヶ一-龠]/.test(c.I18N.t(ja)), ja + ' → ' + c.I18N.t(ja)));
@@ -61,4 +61,40 @@ test('評価の長い備考(DRAM 遅延・u の根拠)がすべて英語にな�
   (function walk(v) { if (!v || typeof v !== 'object') return; if (typeof v.ns === 'number' && (v.src || v.cfg)) notes.add(E.dramLatInfo(v)); Object.keys(v).forEach((k) => walk(v[k])); })([D.uarch, D.presets]);
   assert.ok(notes.size >= 20);
   notes.forEach((ja) => ['', 'ST: ', '⚠ ST: ', 'ⓘ 情報: ST: '].forEach((p) => assert.ok(!/[ぁ-んァ-ヶ一-龠]/.test(I.tr(p + ja)), p + ja)));
+});
+
+test('プリセットの短いデータ(メモリ・L3 の内訳・L2・機種名など)がすべて英語になる', () => {
+  const I = load();
+  const { D } = require('./helpers');
+  const keys = new Set(['memory', 'l3Note', 'calibNote', 'l2', 'device', 'cfg', 'gb7', 'name', 'family', 'uarch']);
+  const left = [];
+  (function walk(o, k) {
+    if (typeof o === 'string') { if (keys.has(k) && /[ぁ-んァ-ヶ一-龠]/.test(I.tr(o))) left.push(o); }
+    else if (Array.isArray(o)) o.forEach((x) => walk(x, k));
+    else if (o && typeof o === 'object') Object.entries(o).forEach(([kk, v]) => walk(v, kk));
+  })(D.presets, '');
+  assert.deepStrictEqual(left, []);
+});
+
+test('ブロック詳細の項目名・解説・名前が英語になる(根拠の調査メモは除く)', () => {
+  const g = globalThis; const hadWindow = 'window' in g; if (!hadWindow) g.window = g;
+  try {
+    for (const m of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/src="(js\/i18n\/[^"]+)"/g)) require(path.join(root, m[1]));
+    const I = g.I18N; I.setLang('en', { noSave: true });
+    const { D } = require('./helpers');
+    const DS = require('../js/model/design.js'); const E = require('../js/model/evaluate.js');
+    require('../js/sim/heatmap.js'); const BI = require('../js/ui/blockinfo.js');
+    const ctx = E.makeContext(); const left = new Set();
+    const memo = new Set(['ダイ面積', '校正済み定数 uCal', '1 コアの面積', '1 コアの面積(L2 込み)', 'L3 全体の面積']);
+    const chk = (s) => { if (typeof s === 'string' && /[ぁ-んァ-ヶ一-龠]/.test(I.tr(s))) left.add(s); };
+    for (const p of D.presets) {
+      const d = DS.fromPreset(p, { mode: 'reproduce' }); const ev = E.evaluate(d, ctx);
+      for (const b of d.dies.flatMap((x) => x.blocks)) {
+        const i = BI.describe(d, ev, b.id, ctx); chk(i.title); chk(i.subtitle);
+        for (const s of i.sections) { chk(s.heading); for (const r of s.rows) { chk(r.label); chk(r.value); if (!memo.has(r.label)) chk(r.note); } }
+      }
+    }
+    I.setLang('ja', { noSave: true });
+    assert.deepStrictEqual([...left].slice(0, 5), []);
+  } finally { if (!hadWindow) delete g.window; }
 });

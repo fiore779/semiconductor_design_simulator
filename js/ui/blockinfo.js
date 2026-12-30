@@ -13,6 +13,8 @@
   // 数値の整形。有限でなければ null(行の値が null なら「未取得」になる)
   const nf = (v, d, unit) => (num(v) ? `${rd(v, d == null ? 0 : d)}${unit ? ` ${unit}` : ''}` : null);
   const short = (s, n) => { const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return t.length > (n || 120) ? `${t.slice(0, n || 120)}…` : t; };
+  const tx = (s) => (typeof window !== 'undefined' && window.I18N ? window.I18N.t(s) : s); // 切り詰める前・連結する前に訳す(日本語表示と Node では何も変えない)
+  const shortT = (s, n) => { const t = tx(s); return short(t, t === s ? n : n * 2.4); }; // 英訳は長くなるので上限も広げる
   const S_TAG = { meas: '実測', pub: '公表', sec: '二次', est: '推定' };
   const sTag = (s) => S_TAG[s] || null;
 
@@ -82,7 +84,7 @@
     const PLm = dep('ui', 'presetlist', './presetlist.js');
     const rows = [];
     const kind = block.kind; let text = KIND_EXPLAIN[kind] || null;
-    if (kind === 'core') { const multiType = !!(info.preset0 && info.preset0.cfg && Array.isArray(info.preset0.cfg.cores) && info.preset0.cfg.cores.length > 1); const te = multiType ? TYPE_EXPLAIN[block.coreType] : null; if (te) text = te + ' ' + text; } // P・E などの種類があるチップだけ、種類の説明を足す
+    if (kind === 'core') { const multiType = !!(info.preset0 && info.preset0.cfg && Array.isArray(info.preset0.cfg.cores) && info.preset0.cfg.cores.length > 1); const te = multiType ? TYPE_EXPLAIN[block.coreType] : null; if (te) text = tx(te) + ' ' + tx(text); } // P・E などの種類があるチップだけ、種類の説明を足す
     else { const le = LABEL_EXPLAIN.find((x) => x[0].test(String(block.label || ''))); if (le) text = le[1]; }
     const zc = kind === 'core' ? zencRows(block, info) : null;
     if (text && !zc) rows.push(row('はたらき', text, null, '一般的な説明(出典のある数値ではありません)'));
@@ -91,7 +93,7 @@
     const hi = PLm && PLm.historyOf && p ? PLm.historyOf(p.vendor, p.family) : null;
     if (hi) {
       rows.push(row(`この世代(${p.family})の歴史`, hi.text, '二次', hi.source));
-      if (hi.learn) rows.push(row('この世代で学べること', hi.learn, null, hi.kw.length ? `キーワード: ${hi.kw.join('・')}(「歴史」ボタンの用語集)` : null));
+      if (hi.learn) rows.push(row('この世代で学べること', hi.learn, null, hi.kw.length ? `キーワード: ${hi.kw.map(tx).join(tx('・'))}(「歴史」ボタンの用語集)` : null));
     }
     return rows;
   }
@@ -257,7 +259,7 @@
     if (cs === 'clone') kindText = `自作コア: 基準コア(${(g && g.uRecord && d.corrFrom) ? `補正の借り先は ${d.corrFrom}` : '基準 uarch'})の補正を借用`;
     const ktag = cs === 'uarch' && !from ? '校正値' : '推定';
     let note = null;
-    if (cs === 'ratio') { const EV = EVm(); note = EV && EV.ratioInfo ? short(EV.ratioInfo(d.corrUFrom, d.corrUarch), 200) : '比は別の SKU の測定から合わせた校正値(推定)'; }
+    if (cs === 'ratio') { const EV = EVm(); note = EV && EV.ratioInfo ? shortT(EV.ratioInfo(d.corrUFrom, d.corrUarch), 200) : '比は別の SKU の測定から合わせた校正値(推定)'; }
     else if (cs === 'isa') note = '確度は低(専用の補正が無いため、同じ命令セットの平均で代用)';
     else if (cs === 'clone') note = '基準コアの補正を借りた推定(確度:低)。幅・ROB・L2 の変更の効果は検証できていない';
     rows.push(row('補正の種類', kindText, ktag, note));
@@ -303,7 +305,7 @@
     rows.push(row('ST が使う L3 容量', l3, null, l3note));
     if (st.fallback) rows.push(row('注意', 'in-order コアの IPC は仮の値', '推定'));
     rows.push(row('確度', st.confidence === 'high' ? '高' : st.confidence === 'medium' ? '中' : st.confidence === 'low' ? '低' : null));
-    if (st.dramLat && num(st.dramLat.ns)) { const EV = EVm(); rows.push(row('DRAM 遅延(ST)', `${st.dramLat.ns} ns`, sTag(st.dramLat.s === '推定' ? 'est' : st.dramLat.s === '実測' ? 'meas' : st.dramLat.s === '二次' ? 'sec' : null), EV && EV.dramLatInfo ? short(EV.dramLatInfo(st.dramLat), 160) : null)); }
+    if (st.dramLat && num(st.dramLat.ns)) { const EV = EVm(); rows.push(row('DRAM 遅延(ST)', `${st.dramLat.ns} ns`, sTag(st.dramLat.s === '推定' ? 'est' : st.dramLat.s === '実測' ? 'meas' : st.dramLat.s === '二次' ? 'sec' : null), EV && EV.dramLatInfo ? shortT(EV.dramLatInfo(st.dramLat), 160) : null)); }
     return rows;
   }
 
@@ -433,7 +435,7 @@
       const cc = (ev && ev.st && ev.st.l3Ccds) || pcfg.l3Ccds;
       if (num(cc) && cc > 1) rows.push(row('CCD 数', `${cc} 個(L3 は CCD ごとに独立)`, null, '1 コアが使える L3 は自分の CCD の分だけ'));
     }
-    if (!mix && pcfg.l3Note) rows.push(row('内訳(V-Cache など)', short(pcfg.l3Note, 220), '二次', 'プリセットの l3Note'));
+    if (!mix && pcfg.l3Note) rows.push(row('内訳(V-Cache など)', shortT(pcfg.l3Note, 220), '二次', 'プリセットの l3Note'));
     // 遅延(コア種別ごとの uarch 記録)
     const lat = [];
     const groups = mix ? (DSm() && DSm().deriveCfg ? (() => { try { return DSm().deriveCfg(design).cores || []; } catch (e) { return []; } })() : []) : (cfg.cores || []);
