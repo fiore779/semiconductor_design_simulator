@@ -105,6 +105,32 @@ test('ブロック詳細の項目名・解説・名前が英語になる(根拠�
         for (const s of i.sections) { chk(s.heading); for (const row of s.rows) { chk(row.label); chk(row.value); if (!memo.has(row.label)) chk(row.note); } }
       }
     }
+    const look = (d) => {
+      const ev = E.evaluate(d, ctx);
+      for (const b of d.dies.flatMap((x) => x.blocks)) {
+        const i = BI.describe(d, ev, b.id, ctx); chk(i.title); chk(i.subtitle);
+        for (const s of i.sections) { chk(s.heading); for (const row of s.rows) { chk(row.label); chk(row.value); if (!memo.has(row.label)) chk(row.note); } }
+      }
+    };
+    // 改良モード: コア数・L3・クロックを変えた設計
+    for (const p of D.presets) {
+      let d = DS.fromPreset(p, { mode: 'improve' }); const t = d.cfg.cores[0];
+      for (const change of [(x) => DS.setCoreCount(x, t.type, t.count + 2), (x) => DS.setL3(x, (x.cfg.l3MB || 0) + 8), (x) => DS.setClock(x, t.type, (t.boostGHz || 3) * 1.4)]) {
+        const r = change(d); if (r && r.ok) d = r.design;
+      }
+      look(d);
+    }
+    // 自作コア: 部品を複製して値を変えたコア
+    const CD = require('../js/model/coredef.js'); const CF = require('../js/ui/coreform.js');
+    let custom = 0;
+    for (const part of BL.build(D.presets, D.blocklibAreas, D.nodes).filter((x) => x.kind === 'core')) {
+      const ci = CF.cloneInfo(part, D.uarch, D.blocklibAreas); if (!ci.cloneable) continue;
+      let def = CF.applyField(ci.def, 'rob', '240').def || ci.def; def = CF.applyField(def, 'width', '7').def || def;
+      def = CF.assignId(def, []);
+      const r = DS.addPart(base, Object.assign({}, CD.toPart(def), { sourceChip: CF.customChip(def) }), { count: 2, nodes: ctx.nodes });
+      if (r.ok) { look(r.design); custom++; }
+    }
+    assert.ok(custom > 0);
     I.setLang('ja', { noSave: true });
     assert.deepStrictEqual([...left].slice(0, 5), []);
   } finally { if (!hadWindow) delete g.window; }
