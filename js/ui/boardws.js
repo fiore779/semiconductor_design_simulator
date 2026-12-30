@@ -171,6 +171,10 @@
     el.value = value == null ? '' : String(value);
     return h('div', { class: 'pfield' }, h('label', { for: id, text: label }), h('div', { class: 'pinput' }, el));
   }
+  // CPU / SoC の候補。プリセット選択画面と同じ「メーカー → 世代(新しい順)」で、世代の中は型番の順(数字は数として比べる)
+  function cpuGroups(list, prefix) {
+    return root.SDS.ui.presetlist.groupByFamily(list).map((g) => ({ group: `${prefix}${g.vendor} / ${g.family}`, items: g.items.slice().sort((a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true })).map((q) => [q.id, q.name]) }));
+  }
   function memForm(p) {
     const t = D().parts[p.type]; const i = p.insert;
     const types = B().memChoices(board, p);
@@ -196,8 +200,8 @@
     if (p.type === 'cpu') {
       add(choose('bd-socket', 'ソケット', B().allSockets().map((x) => [x, x === 'BGA' ? 'BGA(直付け)' : x]), p.socket, (v) => commit(B().update(board, p.id, { socket: v }))));
       const fit = []; const other = [];
-      root.SDS_DATA.presets.forEach((q) => { const so = B().socketsOf(q.id); (so && so.includes(p.socket) ? fit : other).push([q.id, q.name]); });
-      add(choose('bd-cpu', 'CPU / SoC', [['', '(空き)'], { group: 'このソケットに載る', items: fit }, { group: '載らない(エラーになります)', items: other }], p.insert && p.insert.presetId, (v) => commit(B().update(board, p.id, { insert: v ? { presetId: v } : null }))));
+      root.SDS_DATA.presets.forEach((q) => { const so = B().socketsOf(q.id); (so && so.includes(p.socket) ? fit : other).push(q); });
+      add(choose('bd-cpu', 'CPU / SoC', [['', '(空き)'], ...cpuGroups(fit, ''), ...cpuGroups(other, '載らない(エラー): ')], p.insert && p.insert.presetId, (v) => commit(B().update(board, p.id, { insert: v ? { presetId: v } : null }))));
     } else if (p.type === 'chipset') {
       const sockets = board.parts.filter((x) => x.type === 'cpu').map((x) => x.socket);
       const fit = D().chipsets.filter((c) => c.sockets.some((x) => sockets.includes(x))); const other = D().chipsets.filter((c) => !fit.includes(c));

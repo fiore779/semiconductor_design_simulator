@@ -72,7 +72,7 @@
   const t = (s) => (lang === 'en' ? tr(s) : s);
 
   // ---- DOM ----
-  const ATTRS = ['title', 'aria-label', 'placeholder', 'alt'];
+  const ATTRS = ['title', 'aria-label', 'placeholder', 'alt', 'label']; // label は <optgroup> の見出し
   const textRec = typeof WeakMap !== 'undefined' ? new WeakMap() : null; // Text → { ja, en }
   const attrRec = typeof WeakMap !== 'undefined' ? new WeakMap() : null; // Element → { attr: { ja, en } }
   let observer = null;

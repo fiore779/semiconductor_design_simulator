@@ -94,8 +94,8 @@
     "BGA(直付け)": "BGA (soldered)",
     "(空き)": "(empty)",
     "(未選択)": "(not selected)",
-    "このソケットに載る": "Fits this socket",
-    "載らない(エラーになります)": "Does not fit (causes an error)",
+    "載らない(エラー): ${1}": "Does not fit (error): ${1}",
+    
     "CPU のソケットに合う": "Matches the CPU socket",
     "その他": "Other",
     "グラフィックボード": "Graphics card",
