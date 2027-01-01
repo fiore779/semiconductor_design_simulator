@@ -177,6 +177,9 @@ li.w-error { color: var(--ng); } li.w-warn { color: var(--warn); }
 .about-list { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 0; }
 .about-list dt { opacity: .75; }
 .about-list dd { margin: 0; overflow-wrap: anywhere; }
+.bd-links { border-collapse: collapse; width: 100%; }
+.bd-links th, .bd-links td { border-bottom: 1px solid var(--border); padding: 3px 6px; text-align: left; vertical-align: top; }
+.bd-linknote { opacity: .75; font-weight: normal; }
 .history-nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .history-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; padding-right: 6px; max-height: calc(92vh - 150px); }
 .history-body section { margin-bottom: 14px; }

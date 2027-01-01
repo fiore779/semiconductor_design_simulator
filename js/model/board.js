@@ -289,7 +289,33 @@
     return { ok: true, board };
   }
 
-  const api = { MIN_SIZE, MAX_SIZE, MAX_PARTS, MAX_PSU, fromTemplate, setForm, addPart, update, setSlotKind, remove, sizeOf, socketsOf, allSockets, chipsetOf, cpuMemTypes, cpuMemBits, defaultSpeed, memChoices, check, performance, serialize, parse, isBoardFile };
+  // 帯域と転送量(理論上の最大・片方向)。データがある接続だけを出し、足りない側は note に書く。
+  // 行: { kind: 'mem'|'channel'|'vram'|'pcie', name(見出し), who(部品名), bits, lanes, gen, rate(1 秒あたりの転送回数), unit: 'MT/s'|'GT/s', gbs, note }
+  const PCIE = { 3: { gts: 8, gbps: 0.985 }, 4: { gts: 16, gbps: 1.969 }, 5: { gts: 32, gbps: 3.938 } }; // PCI-SIG の規格値(1 レーン・片方向)
+  function links(board) {
+    const S = root.SDS_DATA || {}; const out = []; const c = check(board); const mem = c.memory;
+    if (mem && mem.bits) {
+      out.push({ kind: 'mem', name: 'メモリ(全体)', who: `${mem.type}-${mem.mts}`, bits: mem.bits, rate: mem.mts, unit: 'MT/s', gbs: mem.bwGBs, note: mem.bitsAssumed ? '幅は仮定(2 チャネル)' : null });
+      if ((mem.type === 'DDR4' || mem.type === 'DDR5') && mem.bits > 64) out.push({ kind: 'channel', name: 'メモリ 1 チャネル', who: `${mem.type}-${mem.mts}`, bits: 64, rate: mem.mts, unit: 'MT/s', gbs: mem.bwGBs == null ? null : mem.bwGBs / (mem.bits / 64), note: null });
+    }
+    const cpu = board.parts.find((p) => p.type === 'cpu' && p.insert);
+    const lane = cpu && data().cpuPcie[cpu.insert.presetId];
+    const gpus = board.parts.filter((p) => p.type === 'pcie16' && p.insert).map((p) => (S.gpus || []).find((g) => g.id === p.insert.gpuId)).filter(Boolean);
+    // CPU 直結のグラフィックス用レーン。分け方が公式にある CPU だけ(1 枚は x16、2 枚は x8 ずつ)
+    const split = gpus.length > 1 ? '2x8' : '1x16';
+    const host = lane && lane.conf && lane.conf.some((x) => x.startsWith(split)) && gpus.length <= 2 ? { gen: parseInt(lane.rev, 10), lanes: gpus.length > 1 ? 8 : 16 } : null;
+    const pcie = (name, who, l, note) => out.push({ kind: 'pcie', name, who, gen: l.gen, lanes: l.lanes, rate: PCIE[l.gen].gts, unit: 'GT/s', gbs: PCIE[l.gen].gbps * l.lanes, note });
+    gpus.forEach((g) => {
+      if (g.bwGBs > 0 && g.busBits > 0) out.push({ kind: 'vram', name: 'グラフィックボードのメモリ', who: g.name, bits: g.busBits, rate: g.bwGBs * 8 / g.busBits, unit: 'GT/s', gbs: g.bwGBs, note: null });
+      const off = (S.gpuOfficial || {})[g.id]; const dev = off && off.pcie;
+      if (dev && host) pcie('PCIe(CPU とグラフィックボードの間)', g.name, { gen: Math.min(dev.gen, host.gen), lanes: Math.min(dev.lanes, host.lanes) }, null);
+      else if (dev) pcie('PCIe(グラフィックボード側の仕様)', g.name, dev, 'CPU 側のレーンは未取得');
+      else if (host) pcie('PCIe(CPU 側の上限)', g.name, host, 'グラフィックボード側のレーン数は未取得');
+    });
+    if (!gpus.length && host) pcie('PCIe(CPU 側の上限)', 'x16 スロット(空き)', host, null);
+    return out;
+  }
+  const api = { links, MIN_SIZE, MAX_SIZE, MAX_PARTS, MAX_PSU, fromTemplate, setForm, addPart, update, setSlotKind, remove, sizeOf, socketsOf, allSockets, chipsetOf, cpuMemTypes, cpuMemBits, defaultSpeed, memChoices, check, performance, serialize, parse, isBoardFile };
   root.SDS = root.SDS || {}; root.SDS.model = root.SDS.model || {}; root.SDS.model.board = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -192,3 +192,18 @@ test('PCIe レーン: 公式のレーン数がある CPU だけ表示し、x16 �
   assert.ok(c.issues.some((i) => i.level === 'warn' && /2 枚/.test(i.text) && /20 本/.test(i.text)));
   const x = BD.cpuPcie; Object.keys(x).forEach((k) => { assert.ok(D.presets.some((p) => p.id === k), k); assert.ok(x[k].lanes > 0 && (x[k].sku > 0 || x[k].url)); });
 });
+
+test('帯域と転送量: メモリ・グラフィックボードのメモリ・PCIe を、データがある接続だけ出す', () => {
+  require('../data/gpuofficial.js');
+  let b = put(desktop(), 'cpu', { presetId: 'amd-zen5-9700x' });
+  b = put(b, 'dimm', { type: 'DDR5', mts: 5600, gb: 16 }, 0); b = put(b, 'dimm', { type: 'DDR5', mts: 5600, gb: 16 }, 1);
+  b = put(b, 'pcie16', { gpuId: 'nv-rtx4090' }, 0);
+  let l = B.links(b);
+  const mem = l.find((x) => x.kind === 'mem'); assert.strictEqual(mem.bits, 128); assert.ok(Math.abs(mem.gbs - 89.6) < 0.1);
+  assert.ok(Math.abs(l.find((x) => x.kind === 'channel').gbs - 44.8) < 0.1);
+  const v = l.find((x) => x.kind === 'vram'); assert.strictEqual(v.bits, 384); assert.strictEqual(v.rate, 21);
+  const p = l.find((x) => x.kind === 'pcie'); assert.strictEqual(p.name, 'PCIe(CPU 側の上限)'); assert.strictEqual(p.lanes, 16); assert.strictEqual(p.gen, 5); assert.ok(p.note);
+  b = put(b, 'pcie16', { gpuId: 'intel-arc-b580' }, 0);
+  const q = B.links(b).find((x) => x.kind === 'pcie'); assert.strictEqual(q.gen, 4); assert.strictEqual(q.lanes, 8); assert.strictEqual(q.note, null);
+  assert.deepStrictEqual(B.links(B.fromTemplate('blank')), []); // 何もない基板では何も出さない
+});

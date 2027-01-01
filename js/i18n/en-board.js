@@ -3,6 +3,22 @@
   'use strict';
   if (!root.I18N) return;
   root.I18N.add({
+    "x16 スロット(空き)": "Empty x16 slot",
+    "帯域と転送量": "Bandwidth and transfer rate",
+    "接続": "Link",
+    "幅": "Width",
+    "転送速度(1 秒あたりの回数)": "Transfer rate (transfers per second)",
+    "帯域(1 秒あたりの転送量)": "Bandwidth (data per second)",
+    "メモリ(全体)": "Memory (total)",
+    "メモリ 1 チャネル": "One memory channel",
+    "幅は仮定(2 チャネル)": "Width assumed (2 channels)",
+    "グラフィックボードのメモリ": "Graphics card memory",
+    "PCIe(CPU とグラフィックボードの間)": "PCIe (CPU to graphics card)",
+    "PCIe(グラフィックボード側の仕様)": "PCIe (graphics card spec)",
+    "PCIe(CPU 側の上限)": "PCIe (CPU side maximum)",
+    "CPU 側のレーンは未取得": "CPU lane data not collected",
+    "グラフィックボード側のレーン数は未取得": "Graphics card lane count not collected",
+    "理論上の最大値(PCIe は片方向)。実際の速度はこれより低くなります。SSD・USB などの接続は、データがないので出していません。MT/s は毎秒 100 万回、GT/s は毎秒 10 億回の転送です。": "Theoretical maximums (PCIe is per direction). Real speeds are lower. Links such as SSD and USB are not shown because there is no data for them. MT/s is a million transfers per second, GT/s a billion.",
 
     "グラフィックボードが ${1} 枚あります。CPU の PCIe レーンは ${2} 本なので、x16 を ${3} 枚は取れず、レーンが分割されます": "There are ${1} graphics cards. The CPU has ${2} PCIe lanes, so it cannot give ${3} cards x16 each; the lanes are split",
     'CPU が 2 つ以上あります。性能は最初の CPU だけで見ます': 'There are two or more CPUs. Performance uses only the first CPU',

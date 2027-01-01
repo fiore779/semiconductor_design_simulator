@@ -227,6 +227,20 @@
   }
 
   // ---- チェックと結果 ----
+  // 帯域と転送量の表。列は「接続・幅・1 秒あたりの転送回数・1 秒あたりの転送量」
+  function drawLinks(box) {
+    const list = B().links(board); if (!list.length) return;
+    const dec = (v, d) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d }));
+    box.appendChild(h('h3', { text: '帯域と転送量' }));
+    box.appendChild(h('table', { class: 'small bd-links', id: 'bd-links' },
+      h('tr', null, ['接続', '幅', '転送速度(1 秒あたりの回数)', '帯域(1 秒あたりの転送量)'].map((t) => h('th', { scope: 'col', text: t }))),
+      list.map((l) => h('tr', null,
+        h('th', { scope: 'row' }, h('span', { text: l.name }), h('br'), h('span', { text: l.who }), l.note ? h('br') : null, l.note ? h('span', { class: 'bd-linknote', text: l.note }) : null),
+        h('td', { text: l.kind === 'pcie' ? `PCIe ${l.gen}.0 x${l.lanes}` : `${l.bits} bit` }),
+        h('td', { text: `${dec(l.rate, 1)} ${l.unit}` }),
+        h('td', { text: l.gbs == null ? '—' : `${dec(l.gbs, 1)} GB/s` })))));
+    box.appendChild(h('p', { class: 'small', text: '理論上の最大値(PCIe は片方向)。実際の速度はこれより低くなります。SSD・USB などの接続は、データがないので出していません。MT/s は毎秒 100 万回、GT/s は毎秒 10 億回の転送です。' }));
+  }
   function drawResult(c) {
     const box = clear(els.result);
     const row = (k, v) => h('tr', null, h('th', { text: k }), h('td', { text: v }));
@@ -240,6 +254,7 @@
       row('グラフィックボード', c.gpus.join(', ') || '—'),
       row('電力の合計', c.power ? `${fmt(c.power.totalW)} W(CPU ${fmt(c.power.cpuW)} W・GPU ${fmt(c.power.gpuW)} W)` : '—'),
       row('ストレージ', c.storageGB ? `${fmt(c.storageGB)} GB` : '—')));
+    drawLinks(box);
     if (c.power && !c.power.cpuPeak) box.appendChild(h('p', { class: 'small', text: 'CPU のピーク電力は未取得のため、TDP で計算しています。' }));
     if (perf.ok) {
       const d = (v, b) => (v != null && b ? ` (${(v / b - 1) >= 0 ? '+' : ''}${((v / b - 1) * 100).toFixed(1)}%)` : '');
