@@ -175,6 +175,13 @@
   function cpuGroups(list, prefix) {
     return root.SDS.ui.presetlist.groupByFamily(list).map((g) => ({ group: `${prefix}${g.vendor} / ${g.family}`, items: g.items.slice().sort((a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true })).map((q) => [q.id, q.name]) }));
   }
+  // グラフィックボードの候補。CPU と同じ「メーカー → 世代(新しい順)」。data/gpus.js はメーカーごとに古い世代から並んでいるので、逆順にする
+  function gpuGroups(list) {
+    const GPN = root.SDS.ui.gpupanel; const by = new Map();
+    list.forEach((g) => { const key = `${GPN.brandOf(g)} / ${g.uarch}`; if (!by.has(key)) by.set(key, { brand: GPN.brandOf(g), group: key, items: [] }); by.get(key).items.push(g); });
+    const rank = (x) => GPN.BRANDS.indexOf(x.brand);
+    return [...by.values()].reverse().sort((a, b) => rank(a) - rank(b)).map((x) => ({ group: x.group, items: x.items.slice().sort((a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true })).map((g) => [g.id, g.name]) }));
+  }
   function memForm(p) {
     const t = D().parts[p.type]; const i = p.insert;
     const types = B().memChoices(board, p);
@@ -211,7 +218,7 @@
       if (p.type === 'camm2' || p.type === 'lpcamm') add(h('p', { class: 'note small', text: 'CAMM2(DDR5)と LPCAMM2(LPDDR5 / LPDDR5X)は形が同じで端子が違い、互換はありません。1 枚で 128 bit です。' }));
       add(...memForm(p));
     }
-    else if (t.accepts === 'gpu') add(choose('bd-gpu', 'グラフィックボード', [['', '(空き)']].concat(root.SDS_DATA.gpus.map((g) => [g.id, g.name])), p.insert && p.insert.gpuId, (v) => commit(B().update(board, p.id, { insert: v ? { gpuId: v } : null }))));
+    else if (t.accepts === 'gpu') add(choose('bd-gpu', 'グラフィックボード', [['', '(空き)'], ...gpuGroups(root.SDS_DATA.gpus)], p.insert && p.insert.gpuId, (v) => commit(B().update(board, p.id, { insert: v ? { gpuId: v } : null }))));
     else if (t.accepts === 'ssd') add(choose('bd-ssd', p.type === 'ufs' ? 'UFS の容量 (GB)' : 'SSD の容量 (GB)', [['', '(空き)']].concat([128, 256, 512, 1024, 2048, 4096, 8192].map((x) => [x, String(x)])), p.insert && p.insert.gb, (v) => commit(B().update(board, p.id, { insert: v ? { gb: Number(v) } : null }))));
     if (p.insert && t.accepts !== 'cpu') add(h('button', { type: 'button', class: 'btn', id: 'bd-eject', onclick: () => commit(B().update(board, p.id, { insert: null })) }, '抜く'));
     add(h('div', { class: 'bd-actions' },
