@@ -355,12 +355,13 @@
   // 比較: いまの基板と、開いた別の基板ファイル(または保存した直前の状態)を表で並べる
   function digest(b) {
     const c = B().check(b); const pf = B().performance(b, deps); const m = c.memory;
+    const linkText = (kind) => B().links(b).filter((l) => l.kind === kind && l.gbs != null).map((l) => `${l.gbs.toLocaleString('en-US', { maximumFractionDigits: 1 })} GB/s`).join(', ') || '—';
     return { name: b.name, size: `${b.w} × ${b.h} mm`, cpu: c.cpuName || '—', mem: m ? `${m.type}-${m.mts}・${fmt(m.gb, 1)} GB・${m.modules} 個` : '—', bw: m && m.bits ? `${m.bits} bit・${fmt(m.bwGBs, 1)} GB/s` : '—',
-      gpu: c.gpus.join(', ') || '—', power: c.power ? `${fmt(c.power.totalW)} W` : '—', psu: b.psuW ? `${b.psuW} W` : '—', st: pf.ok ? fmt(pf.st) : '—', mt: pf.ok ? fmt(pf.mt) : '—',
+      gpu: c.gpus.join(', ') || '—', vram: linkText('vram'), pcie: linkText('pcie'), power: c.power ? `${fmt(c.power.totalW)} W` : '—', psu: b.psuW ? `${b.psuW} W` : '—', st: pf.ok ? fmt(pf.st) : '—', mt: pf.ok ? fmt(pf.mt) : '—',
       errors: String(c.errors), warns: String(c.issues.filter((i) => i.level === 'warn').length) };
   }
   function openCompare() {
-    const DG = root.SDS.ui.dialogs; const rows = [['名前', 'name'], ['寸法', 'size'], ['CPU / SoC', 'cpu'], ['メモリ', 'mem'], ['メモリの幅と帯域', 'bw'], ['グラフィックボード', 'gpu'], ['電力の合計', 'power'], ['電源の容量', 'psu'], ['ST(推定)', 'st'], ['MT(推定)', 'mt'], ['エラー', 'errors'], ['注意', 'warns']];
+    const DG = root.SDS.ui.dialogs; const rows = [['名前', 'name'], ['寸法', 'size'], ['CPU / SoC', 'cpu'], ['メモリ', 'mem'], ['メモリの幅と帯域', 'bw'], ['グラフィックボード', 'gpu'], ['グラフィックボードのメモリ帯域', 'vram'], ['PCIe の帯域(上限)', 'pcie'], ['電力の合計', 'power'], ['電源の容量', 'psu'], ['ST(推定)', 'st'], ['MT(推定)', 'mt'], ['エラー', 'errors'], ['注意', 'warns']];
     const out = h('div', { id: 'bc-out' }); const cur = digest(board);
     const show = (other) => {
       clear(out);

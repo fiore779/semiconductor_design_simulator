@@ -4,6 +4,8 @@
   if (!root.I18N) return;
   root.I18N.add({
     "x16 スロット(空き)": "Empty x16 slot",
+    "グラフィックボードのメモリ帯域": "Graphics card memory bandwidth",
+    "PCIe の帯域(上限)": "PCIe bandwidth (maximum)",
     "帯域と転送量": "Bandwidth and transfer rate",
     "接続": "Link",
     "幅": "Width",
